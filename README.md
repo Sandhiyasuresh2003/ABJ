@@ -58,11 +58,15 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
 
+## Public website settings
+
+Admins can update the homepage map location from Back Office → About Us. Enter an address, coordinates, or a full Google Maps URL; the saved value is used to render the public map.
+
 ## Request email notifications
 
 Leave and permission request notifications are sent to the selected employee's `employees.email` address when a request is created and when its status changes to Approved or Rejected. Configure a real mail transport in `.env` (for example `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, and `MAIL_FROM_ADDRESS`) to deliver messages. With `MAIL_MAILER=log`, Laravel writes the messages to the application log instead of delivering them.
 
-On creation, a separate approval email is sent to `REQUEST_MD_EMAIL` (default: `kavimdu3784@gmail.com`). Employee emails contain no approval actions. The MD email contains signed Approve and Reject links valid for seven days; opening a link shows a confirmation page, and submitting it updates the table and emails the employee. A completed request cannot be changed by replaying these links. If the final notification fails, the decision is rolled back so the MD can retry. An MD login is not required; keep these approval links private. If the MD has a user account with the configured email, it is recorded in `reviewed_by`; otherwise this remains null and `reviewed_at` records the decision time.
+Callback form submissions are emailed to `REQUEST_MD_EMAIL` (default: `kavimdu3784@gmail.com`). Leave and permission requests also send a separate approval email there. Employee emails contain no approval actions. The leave and permission approval email contains signed Approve and Reject links valid for seven days; opening a link shows a confirmation page, and submitting it updates the table and emails the employee. A completed request cannot be changed by replaying these links. If the final notification fails, the decision is rolled back so the MD can retry. An MD login is not required; keep these approval links private. If the MD has a user account with the configured email, it is recorded in `reviewed_by`; otherwise this remains null and `reviewed_at` records the decision time.
 
 Set `APP_URL` to the application's externally reachable URL so the MD can open email links from another device. `http://localhost` only works on the machine running the app. After editing `.env`, run `php artisan config:clear`. Gmail SMTP authentication must succeed before either notification can be delivered.
 

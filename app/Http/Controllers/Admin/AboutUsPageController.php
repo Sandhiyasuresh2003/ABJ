@@ -15,7 +15,7 @@ class AboutUsPageController extends Controller
     public function edit(): View
     {
         return view('admin.about-us.edit', [
-            'settings' => AboutUsPageSetting::query()->findOrFail(1),
+            'settings' => AboutUsPageSetting::current(),
         ]);
     }
 
@@ -25,17 +25,19 @@ class AboutUsPageController extends Controller
             'label' => ['required', 'string', 'max:100'],
             'heading' => ['required', 'string', 'max:150'],
             'description' => ['required', 'string', 'max:2000'],
+            'map_location' => ['required', 'string', 'max:2048'],
             'landing_image_one' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'extensions:jpg,jpeg,png,webp', 'max:5120'],
             'landing_image_two' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'extensions:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
-        $settings = AboutUsPageSetting::query()->findOrFail(1);
+        $settings = AboutUsPageSetting::current();
         $newPaths = [];
         $oldPaths = [];
         $updates = [
             'label' => $validated['label'],
             'heading' => $validated['heading'],
             'description' => $validated['description'],
+            'map_location' => $validated['map_location'],
         ];
 
         foreach (['landing_image_one', 'landing_image_two'] as $field) {
@@ -50,7 +52,7 @@ class AboutUsPageController extends Controller
                     Storage::disk('public')->delete($newPath);
                 }
 
-                return back()->withInput($request->only('label', 'heading', 'description'))
+                return back()->withInput($request->only('label', 'heading', 'description', 'map_location'))
                     ->withErrors([$field => 'The image could not be saved. Please try again.']);
             }
 

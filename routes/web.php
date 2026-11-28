@@ -10,6 +10,7 @@ use App\Http\Controllers\PropertyDocumentController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EmployeePortalController;
 use App\Http\Controllers\LeaveRequestController;
+use App\Http\Controllers\NewAttendanceController;
 use App\Http\Controllers\PermissionRequestController;
 use App\Http\Controllers\PettyCashController;
 use App\Http\Controllers\RequestReviewController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\LeadController;
 use App\Http\Controllers\LeadActivityController;
 use App\Http\Controllers\LeadImportController;
 use App\Http\Controllers\PublicHomeController;
+use App\Http\Controllers\PublicCallbackRequestController;
 
 Route::middleware(['auth', \App\Http\Middleware\LeadSecurityHeaders::class])->prefix('leads')->name('leads.')->group(function () {
     Route::get('/dashboard', [LeadController::class, 'dashboard'])->name('dashboard');
@@ -58,6 +60,9 @@ Route::match(['get', 'post'], '/request-review/{kind}/{id}/{decision}', RequestR
     ->name('requests.review');
 
 Route::get('/', [PublicHomeController::class, 'index'])->name('home');
+Route::post('/callback-requests', [PublicCallbackRequestController::class, 'store'])
+    ->middleware('throttle:6,1')
+    ->name('callback-requests.store');
 Route::get('/latest-news/{latestNews}', [\App\Http\Controllers\PublicLatestNewsController::class, 'show'])
     ->whereNumber('latestNews')
     ->name('latest-news.show');
@@ -87,6 +92,7 @@ Route::middleware(['auth', 'employee'])->prefix('employee')->name('employee.')->
     Route::post('/requests/{kind}', [\App\Http\Controllers\EmployeeSalaryRequestController::class, 'store'])->whereIn('kind', ['leave', 'permission'])->middleware('throttle:10,1')->name('requests.store');
     Route::get('/workspace', [EmployeePortalController::class, 'workspace'])->name('workspace');
     Route::get('/attendance', [EmployeePortalController::class, 'attendance'])->name('attendance');
+    Route::get('/new-attendance', [NewAttendanceController::class, 'employee'])->name('new-attendance');
     Route::get('/leave-requests', [EmployeePortalController::class, 'leaves'])->name('leaves');
     Route::get('/permission-requests', [EmployeePortalController::class, 'permissions'])->name('permissions');
     Route::get('/modules/{module}', function (string $module) {
@@ -168,6 +174,12 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::get('/attendance/{attendance}/edit', [AttendanceController::class, 'edit'])->name('attendance.edit');
     Route::put('/attendance/{attendance}', [AttendanceController::class, 'update'])->name('attendance.update');
     Route::delete('/attendance/{attendance}', [AttendanceController::class, 'destroy'])->name('attendance.destroy');
+
+    Route::get('/new-attendance', [NewAttendanceController::class, 'index'])->name('new-attendance.index');
+    Route::get('/new-attendance/{employee}/print', [NewAttendanceController::class, 'print'])->name('new-attendance.print');
+    Route::resource('new-attendance', AttendanceController::class)
+        ->only(['create', 'store', 'edit', 'update', 'destroy'])
+        ->parameters(['new-attendance' => 'attendance']);
 
     Route::get('/leave-requests', [LeaveRequestController::class, 'index'])->name('leaves.index');
     Route::get('/leave-requests/create', [LeaveRequestController::class, 'create'])->name('leaves.create');

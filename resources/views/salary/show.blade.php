@@ -6,6 +6,12 @@
 <div class="page-intro"><h2 class="text-xl font-bold">{{ $s['employee']['name'] }} · {{ $s['employee']['employee_code'] }}</h2><p>{{ $s['month'] }} · {{ $statement->status }} · Revision {{ $statement->revision }} · {{ $statement->payment_status }}</p><p class="text-sm">{{ $s['employee']['department'] }} / {{ $s['employee']['designation'] }} · Joined {{ substr($s['employee']['joining_date'],0,10) }}</p></div>
 <div class="flex flex-wrap gap-2"><a class="btn btn-light" href="{{ route('salary.index',['month'=>$s['month']]) }}">Back</a><a class="btn btn-light" href="{{ route('salary.export',[$statement,'format'=>'xlsx']) }}">Export Excel</a><a class="btn btn-light" href="{{ route('salary.export',[$statement,'format'=>'pdf']) }}">Export PDF</a><a class="btn btn-light" href="#attendance">View attendance</a><a class="btn btn-light" href="#requests">Permission / leave history</a></div>
 @if($s['missing_days'] || count($s['conflicts']))<div class="rounded-xl bg-amber-50 p-4 text-amber-800"><p>{{ $s['missing_days'] }} attendance days need recording.</p>@foreach($s['conflicts'] as $conflict)<p>{{ $conflict }}</p>@endforeach</div>@endif
+@if (! empty($s['weekly_offs_due']))
+    <div class="rounded-xl bg-amber-50 p-4 text-amber-800">
+        <a class="font-semibold underline" href="{{ route('new-attendance.index', ['employee_id' => $statement->employee_id, 'month' => $s['month']]) }}">Review earned week offs</a>
+        <p>Week off pending for Sunday work on {{ implode(', ', $s['weekly_offs_due']) }}.</p>
+    </div>
+@endif
 <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">@foreach(app(\App\Services\Salary\SalaryExport::class)->summary($s) as $label=>$value)<div class="rounded-xl border bg-white p-4"><p class="text-xs text-slate-500">{{ $label }}</p><p class="mt-1 font-bold">{{ str_contains($label,'(INR)') ? number_format((float)$value,str_contains($label,'Per-minute')?6:2) : $value }}</p></div>@endforeach</div>
 <section class="rounded-xl border bg-white p-5"><h2 class="font-bold">Individual deductions (INR)</h2><div class="mt-3 grid gap-3 sm:grid-cols-3">@foreach($s['deductions'] as $label=>$value)<p>{{ ucwords(str_replace('_',' ',$label)) }}: <strong>{{ number_format($value/100,2) }}</strong></p>@endforeach</div><p class="mt-3 text-sm">Adjustment reason: {{ $statement->adjustment_reason ?? 'None' }}</p></section>
 <section class="space-y-4 rounded-xl border bg-white p-5"><h2 class="font-bold">Statement controls</h2>

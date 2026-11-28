@@ -3,6 +3,7 @@
 return [
     'roles' => [
         'admin' => [
+            ['label' => 'New Attendance', 'icon' => '◷', 'route' => 'new-attendance.index', 'active' => 'new-attendance.*'],
             ['label' => 'Employee Salary Management', 'icon' => '₹', 'route' => 'salary.index', 'active' => 'salary.*'],
             ['label' => 'Documents', 'icon' => '▤', 'route' => 'documents.index', 'active' => 'documents.*'],
             ['label' => 'Leads', 'icon' => '◉', 'route' => 'leads.dashboard', 'active' => 'leads.*'],
@@ -20,6 +21,7 @@ return [
             ['label' => 'Recovery codes', 'icon' => '♧', 'route' => 'admin.password-recovery-codes.index', 'active' => 'admin.password-recovery-codes.*'],
         ],
         'employee' => [
+            ['label' => 'New Attendance', 'icon' => '◷', 'route' => 'employee.new-attendance', 'active' => 'employee.new-attendance'],
             ['label' => 'Attendance', 'icon' => '◷', 'route' => 'employee.attendance', 'active' => 'employee.attendance'],
             ['label' => 'Bookings', 'icon' => '▣', 'route' => 'employee.module', 'params' => ['module' => 'bookings'], 'active' => 'employee.module'],
             ['label' => 'Dashboard', 'icon' => '▦', 'route' => 'employee.workspace', 'active' => 'employee.workspace'],
@@ -29,6 +31,7 @@ return [
             ['label' => 'Reports', 'icon' => '▤', 'route' => 'employee.module', 'params' => ['module' => 'reports'], 'active' => 'employee.module'],
         ],
         'owner' => [
+            ['label' => 'New Attendance', 'icon' => '◷', 'route' => 'new-attendance.index', 'active' => 'new-attendance.*'],
             ['label' => 'Employee Salary Management', 'icon' => '₹', 'route' => 'salary.index', 'active' => 'salary.*'],
             ['label' => 'Documents', 'icon' => '▤', 'route' => 'documents.index', 'active' => 'documents.*'],
             ['label' => 'Attendance', 'icon' => '◷', 'route' => 'attendance.index', 'active' => 'attendance.*'],

@@ -9,6 +9,7 @@ use App\Models\PermissionRequest;
 use App\Models\SalaryAudit;
 use App\Models\SalaryConfiguration;
 use App\Models\SalaryStatement;
+use App\Services\Attendance\OfficeAttendanceRules;
 use App\Services\Salary\SalaryCalculator;
 use App\Services\Salary\SalaryExport;
 use App\Services\Salary\SalaryWorkflow;
@@ -58,36 +59,35 @@ class SalaryController extends Controller
     {
         $month = $this->month($request);
         $configuration = SalaryConfiguration::where('employee_id', $employee->id)->whereDate('effective_month', '<=', $month.'-01')->latest('effective_month')->first() ?? new SalaryConfiguration;
+        $fromAttendance = $request->query('from') === 'attendance';
 
-        return view('salary.configuration', compact('employee', 'configuration', 'month'));
+        return view('salary.configuration', compact('employee', 'configuration', 'month', 'fromAttendance'));
     }
 
     public function saveConfiguration(Request $request, Employee $employee, SalaryWorkflow $workflow)
     {
         $data = $request->validate([
             'month' => ['required', 'date_format:Y-m'], 'basic_salary' => ['required', 'numeric', 'min:0', 'max:999999999'],
-            'sunday_incentive' => ['required', 'numeric', 'min:0', 'max:999999999'],
-            'divisor_method' => ['required', Rule::in(['calendar', 'fixed'])],
-            'fixed_divisor' => ['nullable', 'required_if:divisor_method,fixed', 'integer', 'min:1', 'max:366'],
             'working_minutes' => ['required', 'integer', 'min:1', 'max:1440'],
-            'permission_minutes' => ['required', 'integer', 'min:0', 'max:10000'],
-            'late_charge_minutes' => ['required', 'integer', 'min:1', 'max:1440'],
-            'reporting_time' => ['required', 'date_format:H:i'],
-            'cl_allowance' => ['required', 'integer', 'min:0', 'max:366'], 'cl_period' => ['required', Rule::in(['monthly', 'annual'])],
             'status' => ['required', Rule::in(['Active', 'Inactive'])], 'reason' => ['required', 'string', 'max:1000'],
         ]);
-        if ($data['permission_minutes'] % $data['late_charge_minutes'] !== 0) {
-            throw ValidationException::withMessages(['permission_minutes' => 'The allowance must contain a whole number of late-arrival blocks.']);
-        }
         DB::transaction(function () use ($employee, $data, $workflow) {
             Employee::whereKey($employee->id)->lockForUpdate()->firstOrFail();
             $profile = SalaryConfiguration::where('employee_id', $employee->id)->whereDate('effective_month', $data['month'].'-01')->first() ?? new SalaryConfiguration(['employee_id' => $employee->id, 'effective_month' => $data['month'].'-01']);
             $before = $profile->exists ? $profile->toArray() : null;
-            $profile->fill(collect($data)->except(['month', 'reason'])->all())->save();
+            $profile->fill(collect($data)->except(['month', 'reason'])->all() + [
+                'divisor_method' => 'fixed',
+                'fixed_divisor' => OfficeAttendanceRules::MONTHLY_SALARY_DAYS,
+            ])->save();
             $workflow->audit($employee->id, 'configuration', $before, $profile->toArray(), $data['reason']);
         }, 3);
 
-        return redirect()->route('salary.index', ['month' => $data['month']])->with('success', 'Salary configuration saved. Finalized snapshots remain preserved.');
+        if ($request->query('from') === 'attendance') {
+            return redirect()->route('new-attendance.index', ['employee_id' => $employee->id, 'month' => $data['month']])
+                ->with('success', 'Original monthly salary saved.');
+        }
+
+        return redirect()->route('salary.index', ['month' => $data['month']])->with('success', 'Salary configuration saved.');
     }
 
     public function generate(Request $request, Employee $employee, SalaryWorkflow $workflow)

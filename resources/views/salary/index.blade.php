@@ -16,18 +16,18 @@
 </div>
 <p class="text-sm text-slate-600">Draft figures are previews. Missing attendance and conflicting leave must be resolved before finalization. Salary rules carry forward from their effective month. Totals exclude employees without an active configuration.</p>
 <section class="overflow-hidden rounded-2xl border bg-white"><div class="overflow-x-auto"><table class="w-full min-w-[1900px] text-left text-sm"><thead class="bg-slate-50"><tr>
-@foreach(['Employee / ID','Basic (INR)','Sunday incentive','Attendance days','Sundays','Late arrivals','Permission used','Permission balance','CL used / balance','Week Off','Absent','Deductions','Payable','Status / Payment','Actions'] as $heading)<th class="p-3">{{ $heading }}</th>@endforeach
+@foreach(['Employee / ID','Basic (INR)','Sunday extra pay','Total working days','Days worked','Sundays','Late arrivals','Late deduction (INR)','Permission used','Permission balance','CL used / balance','Week Off','Absent','Deductions','Payable','Status / Payment','Actions'] as $heading)<th class="p-3">{{ $heading }}</th>@endforeach
 </tr></thead><tbody class="divide-y">
 @forelse($rows as $row)
 @php($s = $row['snapshot'])
 <tr><td class="p-3"><strong>{{ $row['employee']->name }}</strong><br>{{ $row['employee']->employee_code }}</td>
 @if($s)
-<td class="p-3">{{ number_format($s['basic_salary']/100,2) }}</td><td class="p-3">{{ number_format($s['sunday_incentive']/100,2) }}</td><td class="p-3">{{ $s['present_days'] }}</td><td class="p-3">{{ $s['sunday_attendance'] }}/{{ $s['sundays'] }}</td><td class="p-3">{{ $s['late_arrivals'] }}</td><td class="p-3">{{ $s['permission_used'] }} min</td><td class="p-3">{{ $s['permission_balance'] }} min</td><td class="p-3">{{ $s['cl_used'] }} / {{ $s['cl_balance'] }}</td><td class="p-3">{{ $s['week_off_days'] }}</td><td class="p-3">{{ $s['absent_days'] }}</td><td class="p-3">{{ number_format($s['total_deductions']/100,2) }}</td><td class="p-3 font-bold">{{ number_format($s['payable_salary']/100,2) }}</td>
-@else<td colspan="12" class="p-3 text-amber-800">{{ $row['error'] }}</td>@endif
+<td class="p-3">{{ number_format($s['basic_salary']/100,2) }}</td><td class="p-3">{{ number_format($s['sunday_incentive']/100,2) }}</td><td class="p-3">{{ ($s['calculation_version'] ?? 1) >= 4 ? $s['working_days'] : '—' }}</td><td class="p-3">{{ $s['present_days'] }}</td><td class="p-3">{{ $s['sunday_attendance'] }}/{{ $s['sundays'] }}</td><td class="p-3">{{ $s['late_arrivals'] }}</td><td class="p-3">{{ number_format(($s['deductions']['late'] ?? 0)/100,2) }}</td><td class="p-3">{{ $s['permission_used'] }} min</td><td class="p-3">{{ $s['permission_balance'] }} min</td><td class="p-3">{{ $s['cl_used'] }} / {{ $s['cl_balance'] }}</td><td class="p-3">{{ $s['week_off_days'] }}</td><td class="p-3">{{ $s['absent_days'] }}</td><td class="p-3">{{ number_format($s['total_deductions']/100,2) }}</td><td class="p-3 font-bold">{{ number_format($s['payable_salary']/100,2) }}</td>
+@else<td colspan="14" class="p-3 text-amber-800">{{ $row['error'] }}</td>@endif
 <td class="p-3">{{ $row['statement']?->status ?? 'Preview' }} / {{ $row['statement']?->payment_status ?? 'Pending' }}@if($s && $s['missing_days'])<p class="text-amber-800">{{ $s['missing_days'] }} missing days</p>@endif</td>
 <td class="space-y-2 p-3"><a class="btn btn-light" href="{{ route('salary.configure', [$row['employee'], 'month' => $month]) }}">Edit salary configuration</a>
 @if($s)<form method="POST" action="{{ route('salary.generate', $row['employee']) }}">@csrf<input type="hidden" name="month" value="{{ $month }}"><button class="btn btn-primary">{{ $row['statement']?->status === 'Finalized' ? 'View statement' : 'Generate / refresh statement' }}</button></form>@endif
 </td></tr>
-@empty<tr><td colspan="15" class="p-6">No employees found.</td></tr>@endforelse
+@empty<tr><td colspan="17" class="p-6">No employees found.</td></tr>@endforelse
 </tbody></table></div></section>
 @endsection

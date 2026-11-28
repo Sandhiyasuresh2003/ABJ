@@ -5,7 +5,7 @@
 @section('content')
 <section class="page-intro">
     <h2 class="text-2xl font-bold">Front page About Us section</h2>
-    <p class="mt-1 text-sm">Update the label, heading, description and the two images displayed on the public landing page.</p>
+    <p class="mt-1 text-sm">Update the About Us content, map location and images displayed on the public landing page.</p>
 </section>
 
 <form method="POST" action="{{ route('admin.about-us.update') }}" enctype="multipart/form-data" class="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-soft sm:p-7">
@@ -27,6 +27,12 @@
         <label for="about-description" class="mb-1.5 block text-sm font-semibold">Description *</label>
         <textarea id="about-description" class="field" name="description" rows="6" maxlength="2000" required>{{ old('description', $settings->description) }}</textarea>
         <p class="mt-1 text-xs text-slate-500">Paragraph shown below the heading. Line breaks are kept. Up to 2000 characters.</p>
+    </div>
+
+    <div>
+        <label for="map-location" class="mb-1.5 block text-sm font-semibold">Map location *</label>
+        <input id="map-location" class="field" name="map_location" value="{{ old('map_location', $settings->map_location) }}" maxlength="2048" required>
+        <p class="mt-1 text-xs text-slate-500">Enter an address, coordinates, or a Google Maps URL. The public map updates after saving.</p>
     </div>
 
     <div class="grid gap-6 md:grid-cols-2">

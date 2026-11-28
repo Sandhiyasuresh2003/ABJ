@@ -61,24 +61,30 @@
                   </div>
                </div>
                <div class="col-md-8 offset-md-2">
-                  <form id="request" class="main_form">
+                  @if (session('status'))
+                     <div class="mb-4 text-center" role="status">{{ session('status') }}</div>
+                  @endif
+                  @if ($errors->any())
+                     <div class="mb-4 text-center" role="alert">{{ $errors->first() }}</div>
+                  @endif
+                  <form id="request" class="main_form" method="POST" action="{{ route('callback-requests.store') }}">
+                     @csrf
                      <div class="row">
                         <div class="col-md-12 ">
-                           <input class="form_control" placeholder="Your Name" type="type" name=" Name"> 
+                           <input class="form_control" placeholder="Your Name" type="text" name="name" value="{{ old('name') }}" required>
                         </div>
                         <div class="col-md-12">
-                           <input class="form_control" placeholder="Phone Number" type="type" name="Phone Number">                          
+                           <input class="form_control" placeholder="Phone Number" type="tel" name="phone" value="{{ old('phone') }}" required>
                         </div>
                           <div class="col-md-12">
-                           <input class="form_control" placeholder="Your Email" type="type" name="Email">                          
+                           <input class="form_control" placeholder="Your Email" type="email" name="email" value="{{ old('email') }}">
                         </div>
                         <div class="col-md-12">
-                           <input class="textarea" placeholder="Message" type="type" name="message"> 
+                           <textarea class="textarea" placeholder="Message" name="message" rows="5" required>{{ old('message') }}</textarea>
                         </div>
                         <div class="col-md-12">
                            <div class="group_btn">
-                           <button class="send_btn">Send</button>
-                            <button class="send_btn">location</button>
+                           <button class="send_btn" type="submit">Send</button>
                          </div>
                         </div>
                      </div>
@@ -87,7 +93,7 @@
             </div>
          </div>
           <div class="map-responsive">
-            <iframe src="https://www.google.com/maps/embed/v1/place?key=AIzaSyA0s1a7phLN0iaD6-UE7m4qP-z21pH0eSc&amp;q=Eiffel+Tower+Paris+France" width="600" height="430" frameborder="0" style="border:0; width: 100%;" allowfullscreen=""></iframe>
+            <iframe src="https://www.google.com/maps?q=9.9229602%2C78.1490976&amp;z=17&amp;output=embed" width="600" height="430" frameborder="0" style="border:0; width: 100%;" title="ABJ Builders location" allowfullscreen=""></iframe>
          </div>
       </div>
       <!-- end contact -->
