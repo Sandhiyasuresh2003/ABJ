@@ -44,6 +44,7 @@
             'Paid casual leave left' => $report['cl_balance'].' day',
             'Unpaid leave' => $report['unpaid_leave_days'],
             'Sundays worked' => $report['sunday_attendance'],
+            'Salary advance received (INR)' => number_format($advanceTotal / 100, 2),
         ] as $label => $value)
             <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-soft">
                 <p class="text-xs font-medium text-slate-500">{{ $label }}</p>

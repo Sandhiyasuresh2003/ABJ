@@ -108,13 +108,17 @@
                   <div class="row d_flex">
                    <div class="col-md-7">
                      <div class="about_img">
-                        <figure><img src="{{ $aboutUsSettings?->landing_image_one ? asset('storage/'.$aboutUsSettings->landing_image_one) : asset('templates/agropro/images/about_img.jpg') }}" alt="About Us image 1"/>
+                        <figure>
+                           <img src="{{ $aboutUsSettings?->landing_image_one ? asset('storage/'.$aboutUsSettings->landing_image_one) : asset('templates/agropro/images/about_img.jpg') }}" alt="Founder"/>
+                           <figcaption class="about-role">Founder</figcaption>
                         </figure>
                      </div>
                    </div>
                    <div class="col-md-5">
                      <div class="about_img">
-                        <figure><img src="{{ $aboutUsSettings?->landing_image_two ? asset('storage/'.$aboutUsSettings->landing_image_two) : asset('templates/agropro/images/about_img1.jpg') }}" alt="About Us image 2"/>
+                        <figure>
+                           <img src="{{ $aboutUsSettings?->landing_image_two ? asset('storage/'.$aboutUsSettings->landing_image_two) : asset('templates/agropro/images/about_img1.jpg') }}" alt="Managing Director"/>
+                           <figcaption class="about-role">Managing Director</figcaption>
                         </figure>
                      </div>
                    </div>
@@ -125,7 +129,7 @@
       </div>
       <!-- end about -->
       <!-- services -->
-      <div class="services">
+      <div class="services" id="services">
          <div class="container">
             <div class="row">
                <div class="col-md-12">
@@ -146,7 +150,7 @@
                            <p>{{ $service->description }}</p>
                         </div>
                      </div>
-                     <a class="read_more" href="{{ url('agropro/services.html') }}">Read More</a>
+                     <a class="read_more" href="{{ route('services.show', $service) }}">Read More</a>
                   </div>
                </div>
                @endforeach
@@ -182,10 +186,10 @@
                <div class="carousel-item {{ $loop->first ? 'active' : '' }}">
                   <div class="container">
                      <div class="carousel-caption relative">
-                        <div class="row d_flex">
+                        <div class="row d_flex testimonial-row">
                            @foreach($slide as $testimonial)
-                           <div class="col-md-6">
-                              <div class="custom">
+                           <div class="col-md-6 testimonial-column">
+                              <div class="custom testimonial-card">
                                  <div class="d_flex">
                                     <i><img src="{{ $testimonial->image_url }}" alt="{{ $testimonial->name }}"/></i>
                                     <div class="clint">
@@ -194,7 +198,6 @@
                                     </div>
                                  </div>
                                   <p>{{ $testimonial->feedback }}</p>
-                                  <img src="{{ asset('templates/agropro/images/test.png') }}" alt=""/>
                               </div>
                            </div>
                            @endforeach

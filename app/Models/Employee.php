@@ -22,4 +22,5 @@ class Employee extends Model
     public function permissionRequests(): HasMany { return $this->hasMany(PermissionRequest::class); }
     public function salaryConfigurations(): HasMany { return $this->hasMany(SalaryConfiguration::class); }
     public function salaryStatements(): HasMany { return $this->hasMany(SalaryStatement::class); }
+    public function salaryAdvances(): HasMany { return $this->hasMany(SalaryAdvance::class); }
 }

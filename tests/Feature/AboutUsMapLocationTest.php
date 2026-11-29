@@ -64,6 +64,9 @@ class AboutUsMapLocationTest extends TestCase
         Auth::logout();
         $this->get(route('home'))
             ->assertOk()
+            ->assertSee('Founder')
+            ->assertSee('Managing Director')
+            ->assertDontSee('templates/agropro/images/test.png')
             ->assertSee('https://www.google.com/maps?q=9.8123%2C78.4567&amp;z=17&amp;output=embed', false);
     }
 }

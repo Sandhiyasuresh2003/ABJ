@@ -6,6 +6,7 @@ use App\Models\Attendance;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
 use App\Models\PermissionRequest;
+use App\Models\SalaryAdvance;
 use App\Models\SalaryAudit;
 use App\Models\SalaryConfiguration;
 use App\Models\SalaryStatement;
@@ -13,6 +14,7 @@ use App\Services\Attendance\OfficeAttendanceRules;
 use App\Services\Salary\SalaryCalculator;
 use App\Services\Salary\SalaryExport;
 use App\Services\Salary\SalaryWorkflow;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -53,6 +55,78 @@ class SalaryController extends Controller
         ];
 
         return view('salary.index', compact('rows', 'employees', 'month', 'metrics'));
+    }
+
+    public function advances(Request $request)
+    {
+        $month = $this->month($request);
+        $employeeId = $request->validate(['employee_id' => ['nullable', 'integer', 'exists:employees,id']])['employee_id'] ?? null;
+        $employees = Employee::orderBy('name')->get();
+        $advances = SalaryAdvance::with(['employee', 'creator'])
+            ->whereBetween('advance_date', [$month.'-01', CarbonImmutable::parse($month.'-01')->endOfMonth()->toDateString()])
+            ->when($employeeId, fn ($query) => $query->where('employee_id', $employeeId))
+            ->orderByDesc('advance_date')->orderByDesc('id')->get();
+        $finalizedEmployees = SalaryStatement::whereDate('salary_month', $month.'-01')
+            ->where('status', 'Finalized')->pluck('employee_id')->all();
+        $statements = SalaryStatement::whereDate('salary_month', $month.'-01')
+            ->whereIn('employee_id', $advances->pluck('employee_id')->unique())
+            ->get()->keyBy('employee_id');
+
+        return view('salary.advances', compact('month', 'employeeId', 'employees', 'advances', 'finalizedEmployees', 'statements'));
+    }
+
+    public function storeAdvance(Request $request, SalaryWorkflow $workflow)
+    {
+        $data = $request->validate([
+            'month' => ['required', 'date_format:Y-m'],
+            'employee_id' => ['required', 'integer', 'exists:employees,id'],
+            'advance_date' => ['required', 'date_format:Y-m-d'],
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:999999999'],
+            'reason' => ['required', 'string', 'max:1000'],
+        ]);
+        if (substr($data['advance_date'], 0, 7) !== $data['month']) {
+            throw ValidationException::withMessages(['advance_date' => 'The advance date must be within the selected salary month.']);
+        }
+
+        DB::transaction(function () use ($data, $workflow) {
+            Employee::whereKey($data['employee_id'])->lockForUpdate()->firstOrFail();
+            $statement = SalaryStatement::where('employee_id', $data['employee_id'])
+                ->whereDate('salary_month', $data['month'].'-01')->lockForUpdate()->first();
+            if ($statement?->status === 'Finalized') {
+                throw ValidationException::withMessages(['advance' => 'Revise the finalized salary statement before recording an advance.']);
+            }
+            $advance = SalaryAdvance::create([
+                'employee_id' => $data['employee_id'],
+                'advance_date' => $data['advance_date'],
+                'amount' => $data['amount'],
+                'reason' => $data['reason'],
+                'created_by' => auth()->id(),
+            ]);
+            $workflow->audit($advance->employee_id, 'advance', null, $advance->toArray(), $data['reason']);
+        }, 3);
+
+        return redirect()->route('salary.advances', ['month' => $data['month'], 'employee_id' => $data['employee_id']])
+            ->with('success', 'Salary advance recorded.');
+    }
+
+    public function destroyAdvance(SalaryAdvance $advance, SalaryWorkflow $workflow)
+    {
+        $month = $advance->advance_date->format('Y-m');
+        DB::transaction(function () use ($advance, $month, $workflow) {
+            Employee::whereKey($advance->employee_id)->lockForUpdate()->firstOrFail();
+            $advance = SalaryAdvance::lockForUpdate()->findOrFail($advance->id);
+            $statement = SalaryStatement::where('employee_id', $advance->employee_id)
+                ->whereDate('salary_month', $month.'-01')->lockForUpdate()->first();
+            if ($statement?->status === 'Finalized') {
+                throw ValidationException::withMessages(['advance' => 'Revise the finalized salary statement before removing an advance.']);
+            }
+            $before = $advance->toArray();
+            $advance->delete();
+            $workflow->audit($before['employee_id'], 'advance_removed', $before, ['deleted' => true], $before['reason']);
+        }, 3);
+
+        return redirect()->route('salary.advances', ['month' => $month, 'employee_id' => $advance->employee_id])
+            ->with('success', 'Salary advance removed.');
     }
 
     public function configure(Request $request, Employee $employee)

@@ -45,10 +45,13 @@ class NewAttendanceController extends Controller
         $salary = null;
         $salaryError = null;
         $statement = $employee?->salaryStatements()->whereDate('salary_month', $month.'-01')->first();
+        $advanceTotal = $statement?->status === 'Finalized'
+            ? (int) ($statement->snapshot['advance_total'] ?? $statement->snapshot['deductions']['advance'] ?? 0)
+            : ($employee ? $calculator->advanceTotal($employee, $month) : 0);
         if ($statement?->status === 'Finalized') {
             $salary = $statement->snapshot;
 
-            return compact('report', 'salary', 'salaryError', 'statement');
+            return compact('report', 'salary', 'salaryError', 'statement', 'advanceTotal');
         }
 
         if ($employee && $report['days']) {
@@ -59,17 +62,18 @@ class NewAttendanceController extends Controller
             }
         }
 
-        return compact('report', 'salary', 'salaryError', 'statement');
+        return compact('report', 'salary', 'salaryError', 'statement', 'advanceTotal');
     }
 
-    public function employee(Request $request, OfficeAttendanceReport $reports): View
+    public function employee(Request $request, OfficeAttendanceReport $reports, SalaryCalculator $calculator): View
     {
         $month = $this->selectedMonth($request);
         $employee = Employee::where('email', $request->user()->email)->first();
 
         $report = $employee ? $reports->build($employee, $month) : null;
+        $advanceTotal = $employee ? $calculator->advanceTotal($employee, $month) : 0;
 
-        return view('attendance.office', compact('employee', 'month', 'report') + ['managing' => false]);
+        return view('attendance.office', compact('employee', 'month', 'report', 'advanceTotal') + ['managing' => false]);
     }
 
     private function selectedMonth(Request $request): string

@@ -60,6 +60,13 @@ Route::match(['get', 'post'], '/request-review/{kind}/{id}/{decision}', RequestR
     ->name('requests.review');
 
 Route::get('/', [PublicHomeController::class, 'index'])->name('home');
+Route::get('/services/{service}', [\App\Http\Controllers\PublicServiceController::class, 'show'])
+    ->whereNumber('service')
+    ->name('services.show');
+Route::post('/services/{service}/site-visit', [\App\Http\Controllers\PublicSiteVisitBookingController::class, 'store'])
+    ->whereNumber('service')
+    ->middleware('throttle:6,1')
+    ->name('services.site-visit.store');
 Route::post('/callback-requests', [PublicCallbackRequestController::class, 'store'])
     ->middleware('throttle:6,1')
     ->name('callback-requests.store');
@@ -133,6 +140,9 @@ Route::middleware(['auth', 'admin'])->group(function () {
 
     Route::prefix('employee-salary')->name('salary.')->group(function () {
         Route::get('/', [\App\Http\Controllers\SalaryController::class, 'index'])->name('index');
+        Route::get('/advances', [\App\Http\Controllers\SalaryController::class, 'advances'])->name('advances');
+        Route::post('/advances', [\App\Http\Controllers\SalaryController::class, 'storeAdvance'])->name('advances.store');
+        Route::delete('/advances/{advance}', [\App\Http\Controllers\SalaryController::class, 'destroyAdvance'])->whereNumber('advance')->name('advances.destroy');
         Route::get('/employees/{employee}/configuration', [\App\Http\Controllers\SalaryController::class, 'configure'])->name('configure');
         Route::post('/employees/{employee}/configuration', [\App\Http\Controllers\SalaryController::class, 'saveConfiguration'])->name('configuration.save');
         Route::post('/employees/{employee}/generate', [\App\Http\Controllers\SalaryController::class, 'generate'])->name('generate');

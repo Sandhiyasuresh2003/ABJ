@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Employee;
+use App\Models\SalaryAdvance;
 use App\Models\User;
 use App\Services\Attendance\OfficeAttendanceReport;
 use App\Services\Salary\SalaryCalculator;
@@ -140,7 +141,8 @@ class NewAttendanceTest extends TestCase
             ->assertViewHas('report', fn ($report) => $report['working_days'] === 30 && $report['scheduled_working_days'] === 13 && $report['present_days'] === 1.5)
             ->assertSee('Total working days')
             ->assertSee('Days worked');
-        $this->get(route('salary.index', ['month' => '2026-08']))->assertOk()->assertSee('Total working days');
+        $this->get(route('salary.index', ['month' => '2026-08']))
+            ->assertOk()->assertSee('Total working days')->assertDontSee('Manage attendance / Week Off');
 
         $snapshot = app(SalaryCalculator::class)->calculate($employee, '2026-08');
         $summary = app(SalaryExport::class)->summary($snapshot);
@@ -150,6 +152,46 @@ class NewAttendanceTest extends TestCase
         $this->assertSame(17, $summary['Eligible calendar days']);
         $this->assertSame(6, $snapshot['recorded_days']);
         $this->assertSame(620000, $snapshot['earned_basic']);
+    }
+
+    public function test_salary_advances_are_monthly_deductions_and_can_be_recorded_from_payroll(): void
+    {
+        $employee = $this->employee('Advance');
+        $employee->salaryConfigurations()->create(['effective_month' => '2026-07-01', 'basic_salary' => 31000]);
+        $employee->attendanceRecords()->create(['attendance_date' => '2026-11-02', 'check_in' => '10:00', 'status' => 'Present']);
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+
+        $this->get(route('salary.advances', ['month' => '2026-11']))
+            ->assertOk()->assertSee('Record an advance')->assertSee($employee->name);
+        $this->from(route('salary.advances', ['month' => '2026-11']))->post(route('salary.advances.store'), [
+            'month' => '2026-11', 'employee_id' => $employee->id, 'advance_date' => '2026-12-01',
+            'amount' => 500, 'reason' => 'Emergency advance',
+        ])->assertSessionHasErrors('advance_date');
+        $this->post(route('salary.advances.store'), [
+            'month' => '2026-11', 'employee_id' => $employee->id, 'advance_date' => '2026-11-15',
+            'amount' => 500, 'reason' => 'Emergency advance',
+        ])->assertRedirect(route('salary.advances', ['month' => '2026-11', 'employee_id' => $employee->id]));
+
+        $advance = SalaryAdvance::firstOrFail();
+        $this->assertSame('2026-11-15', $advance->advance_date->toDateString());
+        $this->assertSame('500.00', $advance->amount);
+        $statement = app(SalaryCalculator::class)->calculate($employee, '2026-11');
+        $otherMonth = app(SalaryCalculator::class)->calculate($employee, '2026-10');
+        $this->assertSame(50000, $statement['advance_total']);
+        $this->assertSame(50000, $statement['deductions']['advance']);
+        $this->assertSame(53333, $statement['payable_salary']);
+        $this->assertSame(0, $otherMonth['advance_total']);
+        $this->assertEquals(500, app(SalaryExport::class)->summary($statement)['Salary advances (INR)']);
+        $this->assertDatabaseHas('salary_audits', ['employee_id' => $employee->id, 'action' => 'advance']);
+        $this->get(route('salary.index', ['month' => '2026-11']))->assertOk()->assertSee('Advances (INR)')->assertSee('500.00');
+        $this->get(route('new-attendance.index', ['employee_id' => $employee->id, 'month' => '2026-11']))
+            ->assertOk()->assertSee('Salary advance received (INR)')->assertSee('500.00');
+        $this->get(route('new-attendance.print', ['employee' => $employee, 'month' => '2026-11']))
+            ->assertOk()->assertSee('Salary advance')->assertSee('500.00');
+
+        $this->delete(route('salary.advances.destroy', $advance))->assertRedirect(route('salary.advances', ['month' => '2026-11', 'employee_id' => $employee->id]));
+        $this->assertDatabaseMissing('salary_advances', ['id' => $advance->id]);
+        $this->assertDatabaseHas('salary_audits', ['employee_id' => $employee->id, 'action' => 'advance_removed']);
     }
 
     public function test_original_salary_can_be_set_from_attendance_and_same_week_off_removes_sunday_extra_pay(): void

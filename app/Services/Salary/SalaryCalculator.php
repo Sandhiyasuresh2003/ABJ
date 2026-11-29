@@ -3,6 +3,7 @@
 namespace App\Services\Salary;
 
 use App\Models\Employee;
+use App\Models\SalaryAdvance;
 use App\Models\SalaryConfiguration;
 use App\Services\Attendance\OfficeAttendanceReport;
 use App\Services\Attendance\OfficeAttendanceRules;
@@ -43,6 +44,8 @@ class SalaryCalculator
         $earnedBasic = (int) round($daily * min($report['recorded_days'], $divisor));
         $deductions = array_map(fn ($units) => (int) round($units * $daily), $report['deduction_units']);
         $deductions['other'] = (int) round($otherDeductions * 100);
+        $advanceTotal = $this->sumAdvances($employee, $start, $end);
+        $deductions['advance'] = $advanceTotal;
         $total = array_sum($deductions);
         $sundayBonus = (int) round($report['sunday_extra_units'] * $daily);
 
@@ -66,8 +69,24 @@ class SalaryCalculator
             'daily_salary' => round($daily / 100, 6), 'per_minute_salary' => round($perMinute / 100, 6),
             'sunday_incentive' => $sundayBonus, 'cl_prior_used' => 0,
             'deductions' => $deductions, 'total_deductions' => $total,
+            'advance_total' => $advanceTotal,
             'payable_salary' => max(0, $earnedBasic + $sundayBonus - $total),
-            'calculated_at' => now()->toIso8601String(), 'calculation_version' => 8,
+            'calculated_at' => now()->toIso8601String(), 'calculation_version' => 9,
         ]);
+    }
+
+    public function advanceTotal(Employee $employee, string $month): int
+    {
+        $start = CarbonImmutable::parse($month.'-01');
+
+        return $this->sumAdvances($employee, $start, $start->endOfMonth()->startOfDay());
+    }
+
+    private function sumAdvances(Employee $employee, CarbonImmutable $start, CarbonImmutable $end): int
+    {
+        return (int) SalaryAdvance::where('employee_id', $employee->id)
+            ->whereBetween('advance_date', [$start->toDateString(), $end->toDateString()])
+            ->get(['amount'])
+            ->sum(fn ($advance) => (int) round((float) $advance->amount * 100));
     }
 }

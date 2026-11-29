@@ -100,6 +100,7 @@ class SalaryExport
             'CL allowance ('.$s['configuration']['cl_period'].')' => $s['cl_allowance'], 'Prior CL used' => $s['cl_prior_used'],
             'CL used this month' => $s['cl_used'], 'CL balance' => $s['cl_balance'],
             'Week off days' => $s['week_off_days'], 'Absent days' => $s['absent_days'], 'Missing attendance' => $s['missing_days'],
+            ...(($s['calculation_version'] ?? 1) >= 9 ? ['Salary advances (INR)' => ($s['advance_total'] ?? 0) / 100] : []),
             'Total deductions (INR)' => $s['total_deductions'] / 100, 'Final payable salary (INR)' => $s['payable_salary'] / 100,
         ];
     }

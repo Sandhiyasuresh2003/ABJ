@@ -52,6 +52,7 @@
         'half_day' => 'Half day',
         'unpaid_leave' => 'Unpaid leave',
         'other' => 'Other deductions',
+        'advance' => 'Salary advance',
     ];
 @endphp
 <main>

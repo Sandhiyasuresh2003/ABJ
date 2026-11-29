@@ -547,6 +547,14 @@ ul.email li i {
     margin: 0;
 }
 
+.about_img .about-role {
+   margin-top: 12px;
+   color: #6b7908;
+   font-size: 16px;
+   font-weight: 600;
+   text-align: center;
+}
+
 
 .about_img figure img {
     transition: ease-in all 0.5s; 
@@ -601,6 +609,56 @@ ul.email li i {
     margin: 0;
 }
 
+.service-carousel .owl-stage {
+    display: flex;
+    align-items: stretch;
+}
+
+.service-carousel .owl-stage::after {
+    display: none;
+}
+
+.service-carousel .owl-item {
+    display: flex;
+    flex: 0 0 auto;
+}
+
+.service-carousel .service-slide,
+.service-carousel .services_box_main {
+    display: flex;
+    width: 100%;
+}
+
+.service-carousel .services_box_main {
+    flex-direction: column;
+}
+
+.service-carousel .services_box {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    margin-bottom: 0;
+}
+
+.service-carousel .services_box figure {
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+}
+
+.service-carousel .services_box figure img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.service-carousel .veget {
+    flex: 1;
+}
+
+.service-carousel .services_box_main > .read_more {
+    margin-top: auto;
+}
+
 .services_box figure img {
     border-radius: 5px 5px 0 0;
 }
@@ -625,6 +683,256 @@ ul.email li i {
 .services_box_main .read_more {
     margin: 0 auto; 
     display: block;
+}
+
+.service-detail-page {
+    background: #f5f7f3;
+    color: #303030;
+}
+
+.service-detail-header {
+    position: relative;
+    padding: 12px 0;
+    background: #fff;
+    border-bottom: 1px solid #e8ece5;
+}
+
+.service-detail-logo {
+    display: block;
+    width: auto;
+    height: 64px;
+}
+
+.service-back-link,
+.service-breadcrumb a,
+.service-location-card a {
+    color: #607006;
+    font-weight: 600;
+}
+
+.service-detail-main {
+    padding: 34px 0 80px;
+}
+
+.service-breadcrumb {
+    margin-bottom: 20px;
+    color: #70766b;
+    font-size: 14px;
+}
+
+.service-detail-hero {
+    overflow: hidden;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 12px 36px rgba(27, 38, 20, .09);
+}
+
+.service-detail-hero > div:first-child {
+    padding: 0;
+}
+
+.service-detail-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 360px;
+    max-height: 520px;
+    object-fit: cover;
+}
+
+.service-detail-overview {
+    padding: 40px;
+}
+
+.service-detail-eyebrow {
+    color: #6b7908;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.service-detail-overview h1 {
+    margin: 10px 0 16px;
+    color: #26351d;
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 1.15;
+}
+
+.service-detail-description {
+    color: #62685e;
+    line-height: 1.7;
+}
+
+.service-price-card {
+    margin: 24px 0 18px;
+    padding: 18px;
+    border-radius: 12px;
+    background: #f1f5e8;
+}
+
+.service-price-card span {
+    display: block;
+    margin-bottom: 6px;
+    color: #697528;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.service-price-card p {
+    margin: 0;
+    color: #28351f;
+    font-size: 18px;
+    font-weight: 650;
+    white-space: pre-line;
+}
+
+.service-brochure-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #607006;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.service-brochure-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 18px;
+}
+
+.service-brochure-preview {
+    display: block;
+    width: 92px;
+    height: 68px;
+    border: 1px solid #e7ebe3;
+    border-radius: 8px;
+    background: #fff;
+    object-fit: cover;
+}
+
+.service-brochure-download-icon {
+    width: 17px;
+    height: 17px;
+    flex: 0 0 auto;
+}
+
+.service-brochure-link:hover {
+    color: #3d4a08;
+    text-decoration: underline;
+}
+
+.service-layout-link {
+    display: flex;
+    width: fit-content;
+    margin-top: 12px;
+}
+
+.service-brochure-missing {
+    margin: 0;
+    color: #777;
+    font-size: 14px;
+}
+
+.service-detail-content {
+    margin-top: 28px;
+}
+
+.service-info-card,
+.site-visit-card {
+    margin-bottom: 24px;
+    padding: 28px;
+    border: 1px solid #e7ebe3;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 8px 26px rgba(27, 38, 20, .06);
+}
+
+.service-info-card h2,
+.site-visit-card h2 {
+    margin-bottom: 12px;
+    color: #26351d;
+    font-size: 24px;
+    font-weight: 700;
+}
+
+.service-info-card p,
+.site-visit-card > p {
+    margin-bottom: 12px;
+    color: #62685e;
+    line-height: 1.7;
+    white-space: pre-line;
+}
+
+.site-visit-card > p {
+    font-size: 14px;
+}
+
+.site-visit-form label {
+    display: block;
+    margin: 14px 0 6px;
+    color: #384132;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.site-visit-form input,
+.site-visit-form textarea {
+    display: block;
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid #d5dbd0;
+    border-radius: 8px;
+    background: #fff;
+    color: #303030;
+    font: inherit;
+}
+
+.site-visit-form input:focus,
+.site-visit-form textarea:focus {
+    border-color: #7a8a26;
+    outline: 2px solid rgba(107, 121, 8, .15);
+}
+
+.site-visit-time-fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.site-visit-form button {
+    width: 100%;
+    margin-top: 18px;
+    padding: 13px 18px;
+    border: 0;
+    border-radius: 8px;
+    background: #6b7908;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.site-visit-form button:hover {
+    background: #323232;
+}
+
+.site-visit-status,
+.site-visit-error {
+    margin: 14px 0;
+    padding: 12px;
+    border-radius: 8px;
+    background: #edf5e6;
+    color: #385323;
+}
+
+.site-visit-error {
+    background: #fff0ef;
+    color: #8d2923;
 }
 
 .service-carousel .owl-nav button.owl-prev,
@@ -680,9 +988,36 @@ ul.email li i {
     margin: 36px 0;
     padding: 40px;
 }
+#myCarousel .testimonial-row {
+    align-items: stretch;
+}
+#myCarousel .testimonial-column {
+    display: flex;
+}
+#myCarousel .testimonial-card {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+#myCarousel .testimonial-card > .d_flex {
+    flex-wrap: nowrap;
+}
+#myCarousel .testimonial-card > p {
+    flex: 1;
+}
+#myCarousel .testimonial-card i {
+    display: block;
+    flex: 0 0 110px;
+    width: 110px;
+    height: 110px;
+}
 .custom i img {
+    display: block;
+    width: 100%;
+    height: 100%;
     border-radius: 50%;
     border: #6b7908e3 solid 10px;
+    object-fit: cover;
 }
 .clint {
     text-align: left;
