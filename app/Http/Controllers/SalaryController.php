@@ -2,10 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Attendance;
 use App\Models\Employee;
-use App\Models\LeaveRequest;
-use App\Models\PermissionRequest;
 use App\Models\SalaryAdvance;
 use App\Models\SalaryAudit;
 use App\Models\SalaryConfiguration;
@@ -42,16 +39,20 @@ class SalaryController extends Controller
                 $rows[] = compact('employee', 'statement') + ['snapshot' => null, 'error' => collect($e->errors())->flatten()->first()];
             }
         }
-        $today = Attendance::whereDate('attendance_date', now('Asia/Kolkata')->toDateString())->get();
-        $onLeave = LeaveRequest::where('status', 'Approved')->whereDate('start_date', '<=', now('Asia/Kolkata')->toDateString())->whereDate('end_date', '>=', now('Asia/Kolkata')->toDateString())->pluck('employee_id')->merge($today->whereIn('status', ['Casual Leave', 'Leave'])->pluck('employee_id'))->unique()->count();
+        $snapshots = collect($rows)->pluck('snapshot')->filter();
+        $sumDeduction = fn (string $category) => $snapshots->sum(fn ($snapshot) => $snapshot['deductions'][$category] ?? 0);
+        $monthStart = CarbonImmutable::parse($month.'-01');
+        $advanceTotal = (int) SalaryAdvance::whereBetween('advance_date', [$monthStart->toDateString(), $monthStart->endOfMonth()->toDateString()])
+            ->get(['amount'])
+            ->sum(fn ($advance) => (int) round((float) $advance->amount * 100));
         $metrics = [
-            'Total Employees' => $employees->count(),
-            'Employees Present Today' => $today->whereIn('status', ['Present', 'Late', 'Permission', 'Half Day'])->count(),
-            'Employees Absent Today' => $today->where('status', 'Absent')->count(),
-            'Employees on Leave Today' => $onLeave,
-            'Employees on Week Off Today' => $today->where('status', 'Week Off')->count(),
-            'Employees with Late Arrivals' => collect($rows)->filter(fn ($r) => ($r['snapshot']['late_arrivals'] ?? 0) > 0)->count(),
-            'Pending Permission Requests' => PermissionRequest::where('status', 'Pending')->count(),
+            'Total Monthly Salary' => $snapshots->sum(fn ($snapshot) => $snapshot['basic_salary'] ?? 0),
+            'Total Sunday Allowance' => $snapshots->sum(fn ($snapshot) => $snapshot['sunday_incentive'] ?? 0),
+            'Total Late Deduction' => $sumDeduction('late'),
+            'Total Unpaid Leave Deduction' => $sumDeduction('unpaid_leave') + $sumDeduction('excess_cl'),
+            'Salary Advances Given' => $advanceTotal,
+            'Total Salary Deductions' => $snapshots->sum(fn ($snapshot) => $snapshot['total_deductions'] ?? 0),
+            'Total Payable Salary' => collect($rows)->sum(fn ($row) => $row['snapshot']['payable_salary'] ?? 0),
         ];
 
         return view('salary.index', compact('rows', 'employees', 'month', 'metrics'));

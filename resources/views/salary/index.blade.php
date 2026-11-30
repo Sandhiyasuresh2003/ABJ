@@ -5,16 +5,19 @@
 @section('content')
 <div class="page-intro flex flex-wrap items-center justify-between gap-4">
     <div><h2 class="text-xl font-bold">Monthly payroll</h2><p class="mt-1 text-sm">Configure salary rules, review attendance and finalize monthly statements.</p></div>
-    <form method="GET" class="flex gap-2"><input aria-label="Salary month" class="field" type="month" name="month" value="{{ $month }}" required><button class="btn btn-primary">View</button></form>
+    <div class="flex flex-wrap gap-2">
+        <form method="GET" class="salary-screen-only flex gap-2"><input aria-label="Salary month" class="field" type="month" name="month" value="{{ $month }}" required><button class="btn btn-primary">View</button></form>
+        <button type="button" class="btn btn-light salary-screen-only" onclick="window.print()">Print / Download</button>
+        <p class="salary-print-only">Salary summary · {{ \Carbon\CarbonImmutable::parse($month.'-01')->format('F Y') }}</p>
+    </div>
 </div>
-<div class="flex flex-wrap gap-2"><a class="btn btn-light" href="{{ route('salary.advances', ['month' => $month]) }}">Manage salary advances</a><a class="btn btn-light" href="{{ route('permissions.index') }}">Review permissions</a><a class="btn btn-light" href="{{ route('leaves.index') }}">Review leave</a></div>
+<div class="salary-screen-only flex flex-wrap gap-2"><a class="btn btn-light" href="{{ route('salary.advances', ['month' => $month]) }}">Manage salary advances</a><a class="btn btn-light" href="{{ route('permissions.index') }}">Review permissions</a><a class="btn btn-light" href="{{ route('leaves.index') }}">Review leave</a></div>
 <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-@foreach($metrics as $label => $value)<div class="rounded-xl border bg-white p-4"><p class="text-xs text-slate-500">{{ $label }}</p><p class="mt-2 text-2xl font-bold">{{ $value }}</p></div>@endforeach
-@foreach(['Total Monthly Salary' => 'earned_basic', 'Total Salary Deductions' => 'total_deductions', 'Total Payable Salary' => 'payable_salary'] as $label => $key)
-<div class="rounded-xl border bg-white p-4"><p class="text-xs text-slate-500">{{ $label }} (INR)</p><p class="mt-2 text-2xl font-bold">{{ number_format(collect($rows)->sum(fn($r) => $r['snapshot'][$key] ?? 0) / 100, 2) }}</p></div>
+@foreach($metrics as $label => $value)
+<div class="rounded-xl border bg-white p-4"><p class="text-xs text-slate-500">{{ $label }} (INR)</p><p class="mt-2 text-2xl font-bold">{{ number_format($value / 100, 2) }}</p></div>
 @endforeach
 </div>
-<p class="text-sm text-slate-600">Draft figures are previews. Missing attendance and conflicting leave must be resolved before finalization. Salary rules carry forward from their effective month. Totals exclude employees without an active configuration.</p>
+<p class="text-sm text-slate-600">Draft figures are previews. Missing attendance and conflicting leave must be resolved before finalization. Salary rules carry forward from their effective month. Payroll totals exclude employees without an active configuration; salary advances include all advances recorded in the selected month.</p>
 <section class="overflow-hidden rounded-2xl border bg-white"><div class="overflow-x-auto"><table class="w-full min-w-[1900px] text-left text-sm"><thead class="bg-slate-50"><tr>
 @foreach(['Employee / ID','Basic (INR)','Sunday extra pay','Total working days','Days worked','Sundays','Late arrivals','Late deduction (INR)','Permission used','Permission balance','CL used / balance','Week Off','Absent','Advances (INR)','Deductions','Payable','Status / Payment','Actions'] as $heading)<th class="p-3">{{ $heading }}</th>@endforeach
 </tr></thead><tbody class="divide-y">
@@ -30,4 +33,26 @@
 </td></tr>
 @empty<tr><td colspan="18" class="p-6">No employees found.</td></tr>@endforelse
 </tbody></table></div></section>
+<style>
+.salary-print-only { display: none; }
+@media print {
+    @page { size: landscape; margin: 10mm; }
+    body, #app-shell, main.app-background { background: #fff !important; }
+    #sidebar, #app-shell > main > header, .salary-screen-only { display: none !important; }
+    #app-shell { display: block !important; min-height: 0 !important; }
+    #app-shell > main { width: 100% !important; min-width: 0 !important; }
+    #app-shell > main > div { max-width: none !important; padding: 0 !important; }
+    .salary-print-only { display: block; margin: 0; font-size: 10pt; font-weight: 600; }
+    .page-intro { padding: 0 0 8px; border: 0; box-shadow: none; background: #fff !important; }
+    .page-intro h2 { font-size: 16pt; }
+    .grid { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 5px !important; }
+    section, .rounded-xl, .rounded-2xl { box-shadow: none !important; background: #fff !important; }
+    section { overflow: visible !important; }
+    section > div { overflow: visible !important; }
+    table { width: 100% !important; min-width: 0 !important; table-layout: auto; font-size: 7pt !important; }
+    th, td { padding: 3px 2px !important; }
+    th:last-child, td:last-child { display: none !important; }
+    tr { break-inside: avoid; }
+}
+</style>
 @endsection

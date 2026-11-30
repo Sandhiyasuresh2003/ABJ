@@ -30,6 +30,10 @@ Implemented in the existing Laravel 12 / Blade application. The module uses the 
 
 From **New Attendance**, select an employee and month and open **Print attendance & salary**. Use **Print report** to open the browser print dialog. The report includes the daily attendance and itemized salary figures. For a finalized month, it prints the attendance and salary recorded in the saved statement.
 
+In **Employee Salary Management**, select a month and use **Print / Download** to print the dashboard totals and employee salary breakdown for that month. Choose **Save as PDF** in the browser print dialog to download it.
+
+The **Monthly payroll** summary includes **Total Sunday Allowance**, the sum of employee Sunday extra pay for the selected month. Finalized statements use their saved values; draft statements use current previews. This does not change statement calculations.
+
 Open **New Attendance** to record attendance and earned week offs. Select the employee and month, then use **Set original salary** to enter the monthly amount and return to the salary preview. Employees can view their own monthly attendance. In **Employee Salary Management**, choose a month and generate a statement. Resolve warnings, review deductions, optionally enter other deductions with a reason, and finalize after month end. Only finalized statements accept payment tracking. Mark Paid with a payment date, reference and reason. To correct a finalized statement, authorize a revision with a reason, refresh it and finalize again. Paid statements require an audited reversal to Pending before revision.
 
 Use **Manage salary advances** from monthly payroll to record each employee advance with its date, amount and reason. Advances are deducted from the payable salary for that same month, appear as a separate deduction in the statement and exports, and are included in audit history. Advance dates must fall within the selected salary month. Draft payroll uses the latest advance records when refreshed and finalization always recalculates; finalized statements are preserved, so revise them before adding or removing an advance.
@@ -41,5 +45,7 @@ Statement details include employee information, rates, attendance and Sunday cou
 ## Deployment and validation
 
 Dependencies: `composer install` (adds Dompdf 3.1 alongside existing PhpSpreadsheet). Apply the additive migration with `php artisan migrate`. No salaries are prefilled, and no employee or attendance records are migrated or duplicated. Configure salary rules before payroll calculation. A rollback drops payroll tables and their history, so it is unsuitable after live payroll use without a retained backup.
+
+The daily lead report is scheduled for 12:00 AM Asia/Kolkata and includes leads created the previous local day with all their follow-ups. Configure `REQUEST_MD_EMAIL` and mail delivery in the environment. The server must run Laravel's scheduler every minute, for example with `* * * * * cd /path/to/app && php artisan schedule:run >> /dev/null 2>&1`. On Windows, configure Task Scheduler to run `php artisan schedule:run` every minute.
 
 Run `php artisan test --testsuite=Feature` with the isolated in-memory SQLite database. Add `--filter=NewAttendanceTest` to verify the reporting-time boundary, employee access, Sunday payroll across months, Casual Leave and permission limits.

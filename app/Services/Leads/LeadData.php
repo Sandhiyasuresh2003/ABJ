@@ -8,8 +8,6 @@ use Illuminate\Database\Eloquent\Builder;
 
 class LeadData
 {
-    public const PROJECT_CATEGORIES = ['Plots', 'Agri'];
-
     public static function normalizePhone(string $phone): string
     {
         $phone = preg_replace('/[\s().-]+/u', '', trim($phone));
@@ -32,7 +30,7 @@ class LeadData
             'mobile_number' => ['required', 'string', 'max:25', 'regex:'.config('leads.phone_pattern')],
             'location' => ['required', 'string', 'max:150'],
             'requirement' => ['required', 'string', 'max:1000'],
-            'project_category' => ['required', 'string', 'in:Plots,Agri'],
+            'project_category' => ['required', 'string', 'max:100'],
         ];
     }
 

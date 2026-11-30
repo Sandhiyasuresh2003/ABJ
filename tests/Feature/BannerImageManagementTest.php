@@ -38,6 +38,9 @@ class BannerImageManagementTest extends TestCase
         foreach ($banners as $banner) {
             $homepage->assertSee(asset('storage/'.$banner->image_path), false);
         }
+        $homepage->assertSee('data-interval="5000"', false)
+            ->assertSee("$('#banner1').carousel", false)
+            ->assertDontSee('<footer', false);
     }
 
     public function test_admin_can_remove_a_banner_image(): void

@@ -28,6 +28,7 @@ Artisan::command('leads:prune-imports', function () {
 })->purpose('Remove expired private lead uploads and preview data');
 
 Schedule::command('leads:prune-imports')->hourly()->withoutOverlapping();
+Schedule::command('leads:email-daily-report')->dailyAt('00:00')->timezone('Asia/Kolkata')->withoutOverlapping();
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

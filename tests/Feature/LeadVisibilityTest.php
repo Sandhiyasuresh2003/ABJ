@@ -57,6 +57,32 @@ class LeadVisibilityTest extends TestCase
         $this->get(route('leads.show', $unassignedLead))->assertOk();
     }
 
+    public function test_project_category_is_free_text_for_lead_entry_and_filtering(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)
+            ->get(route('leads.create'))
+            ->assertOk()
+            ->assertSee('<input id="project-category" class="field" name="project_category" maxlength="100"', false)
+            ->assertDontSee('<select id="project-category"', false);
+
+        $this->post(route('leads.store'), [
+            'lead_name' => 'Custom Category Lead',
+            'mobile_number' => '9876543215',
+            'location' => 'Coimbatore',
+            'requirement' => 'Warehouse site',
+            'project_category' => 'Coastal Farm Community',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('leads', [
+            'normalized_mobile' => '9876543215',
+            'project_category' => 'Coastal Farm Community',
+        ]);
+        $this->get(route('leads.index', ['project_category' => 'Coastal Farm Community']))
+            ->assertOk()
+            ->assertSee('Custom Category Lead');
+    }
+
     private function createEmployee(User $user): Employee
     {
         return Employee::query()->create([

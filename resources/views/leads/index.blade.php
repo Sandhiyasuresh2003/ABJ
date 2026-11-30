@@ -9,7 +9,7 @@
         @if(in_array('mobile', config('leads.permissions.'.auth()->user()->role, []), true))
         <div><label for="mobile" class="mb-1 block text-sm font-semibold">Mobile number</label><input id="mobile" class="field" type="search" name="mobile" maxlength="25" inputmode="tel" value="{{ $filters['mobile'] ?? '' }}"></div>
         @endif
-        <div><label for="project-category" class="mb-1 block text-sm font-semibold">Project category</label><select id="project-category" class="field" name="project_category"><option value="">All categories</option>@foreach(App\Services\Leads\LeadData::PROJECT_CATEGORIES as $category)<option value="{{ $category }}" @selected(($filters['project_category'] ?? '')===$category)>{{ $category }}</option>@endforeach</select></div>
+        <div><label for="project-category" class="mb-1 block text-sm font-semibold">Project category</label><input id="project-category" class="field" type="search" name="project_category" maxlength="100" placeholder="Any category" value="{{ $filters['project_category'] ?? '' }}"></div>
         <div><label for="employee" class="mb-1 block text-sm font-semibold">Assigned employee</label><select id="employee" class="field" name="assigned_to"><option value="">All accessible employees</option>@foreach($employees as $employee)<option value="{{ $employee->id }}" @selected(($filters['assigned_to']??'')==$employee->id)>{{ $employee->employee_code }} — {{ $employee->name }}</option>@endforeach</select></div>
         <div><label for="text" class="mb-1 block text-sm font-semibold">Follow-up outcome or requirement text</label><input id="text" class="field" type="search" name="text" maxlength="1000" value="{{ $filters['text'] ?? '' }}"></div>
     </div>

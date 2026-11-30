@@ -4,7 +4,6 @@ namespace App\Http\Requests\Leads;
 
 use App\Models\Employee;
 use App\Models\Lead;
-use App\Services\Leads\LeadData;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -24,7 +23,7 @@ class LeadFilterRequest extends FormRequest
                     $fail('You may only filter your own leads.');
                 }
             }],
-            'project_category' => ['nullable', Rule::in(LeadData::PROJECT_CATEGORIES)],
+            'project_category' => ['nullable', 'string', 'max:100'],
             'text' => ['nullable', 'string', 'max:1000'],
             'page' => ['nullable', 'integer', 'min:1', 'max:1000000'],
         ];

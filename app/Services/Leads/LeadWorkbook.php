@@ -12,7 +12,7 @@ use ZipArchive;
 
 class LeadWorkbook
 {
-    public const HEADERS = ['Mobile Number', 'Lead Name', 'Requirement', 'Assigned Employee', 'Project Category'];
+    public const HEADERS = ['Mobile Number', 'Date', 'Requirement', 'Project Category'];
 
     private function invalid(string $message): never
     {
@@ -154,10 +154,9 @@ class LeadWorkbook
     public function suggestions(array $headers): array
     {
         $aliases = [
-            'lead_name' => ['lead name', 'customer name', 'client name'],
             'mobile_number' => ['mobile number', 'mobile no', 'mobile', 'phone', 'phone number'],
-            'location' => ['location'], 'requirement' => ['requirement', 'requirements'],
-            'assigned_to' => ['assigned employee', 'telecaller', 'executive'],
+            'lead_date' => ['date', 'lead date'],
+            'requirement' => ['requirement', 'requirements'],
             'project_category' => ['project category', 'project type', 'category'],
         ];
         $suggestions = [];

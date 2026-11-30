@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -46,18 +47,82 @@ class LeadImportController extends Controller
             try {
                 $sheet = $book->getActiveSheet()->setTitle('Leads');
                 $sheet->fromArray(LeadWorkbook::HEADERS, null, 'A1');
-                $sheet->getStyle('A1:E1')->getFont()->setBold(true);
-                $sheet->getStyle('A1:E1')->getFill()->setFillType('solid')->getStartColor()->setARGB('FFDCFCE7');
-                foreach (['A' => 24, 'B' => 32, 'C' => 45, 'D' => 28, 'E' => 22] as $column => $width) {
+                $sheet->getStyle('A1:D1')->getFont()->setBold(true);
+                $sheet->getStyle('A1:D1')->getFill()->setFillType('solid')->getStartColor()->setARGB('FFDCFCE7');
+                foreach (['A' => 24, 'B' => 16, 'C' => 45, 'D' => 22] as $column => $width) {
                     $sheet->getColumnDimension($column)->setWidth($width);
                 }
                 $sheet->getStyle('A2:A5001')->getNumberFormat()->setFormatCode('@');
+                $sheet->getStyle('B2:B5001')->getNumberFormat()->setFormatCode('yyyy-mm-dd');
+                $sheet->getStyle('D2:D5001')->getNumberFormat()->setFormatCode('@');
                 $sheet->freezePane('A2');
                 (new Xlsx($book))->setPreCalculateFormulas(false)->save('php://output');
             } finally {
                 $book->disconnectWorksheets();
             }
         }, 'abj-leads-template.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    }
+
+    private function reportDownload(array $rows, string $sheetTitle, string $filename, string $detailHeader, callable $detail)
+    {
+        $sourceColumns = collect($rows)
+            ->flatMap(fn ($row) => array_keys($row['source'] ?? $row['data']['source_data'] ?? []))
+            ->unique()
+            ->values()
+            ->all();
+
+        return response()->streamDownload(function () use ($rows, $sourceColumns, $sheetTitle, $detailHeader, $detail) {
+            $book = new Spreadsheet;
+            try {
+                $sheet = $book->getActiveSheet()->setTitle($sheetTitle);
+                $headers = array_merge(['Source Row'], $sourceColumns, [$detailHeader]);
+                foreach ($headers as $column => $header) {
+                    $sheet->setCellValueExplicit([$column + 1, 1], (string) $header, DataType::TYPE_STRING);
+                    $sheet->getColumnDimensionByColumn($column + 1)->setWidth(24);
+                }
+                $sheet->getStyle('1:1')->getFont()->setBold(true);
+                foreach ($rows as $index => $row) {
+                    $source = $row['source'] ?? $row['data']['source_data'] ?? [];
+                    $values = array_merge(
+                        [$row['row']],
+                        array_map(fn ($column) => $source[$column] ?? '', $sourceColumns),
+                        [(string) $detail($row)],
+                    );
+                    foreach ($values as $column => $value) {
+                        $sheet->setCellValueExplicit([$column + 1, $index + 2], (string) $value, DataType::TYPE_STRING);
+                    }
+                }
+                $sheet->freezePane('A2');
+                (new Xlsx($book))->setPreCalculateFormulas(false)->save('php://output');
+            } finally {
+                $book->disconnectWorksheets();
+            }
+        }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Cache-Control' => 'private, no-store']);
+    }
+
+    public function errors(LeadImport $import)
+    {
+        Gate::authorize('history', Lead::class);
+        abort_unless($import->status === 'completed' && $import->expires_at->isFuture(), 404);
+        $rows = collect($import->payload ?? [])->where('state', 'invalid')->values()->all();
+        abort_unless($rows, 404);
+
+        return $this->reportDownload($rows, 'Error Records', 'lead-import-errors-'.$import->id.'.xlsx', 'Import Errors', fn ($row) => implode('; ', $row['errors'] ?? []));
+    }
+
+    public function duplicates(Request $request, LeadImport $import)
+    {
+        if ($import->status === 'completed') {
+            Gate::authorize('history', Lead::class);
+            abort_unless($import->expires_at->isFuture(), 404);
+        } else {
+            $this->authorizeImport($request, $import);
+            abort_unless(in_array($import->status, ['preview', 'failed'], true), 404);
+        }
+        $rows = collect($import->payload ?? [])->where('state', 'duplicate')->values()->all();
+        abort_unless($rows, 404);
+
+        return $this->reportDownload($rows, 'Duplicates', 'lead-import-duplicates-'.$import->id.'.xlsx', 'Duplicate Reason', fn ($row) => implode('; ', array_filter(array_merge([$row['duplicate'] ?? 'Duplicate mobile'], $row['errors'] ?? []))));
     }
 
     public function store(Request $request, LeadWorkbook $workbook)
@@ -132,7 +197,7 @@ class LeadImportController extends Controller
         $this->authorizeImport($request, $import);
         $request->validate([
             'sheet' => ['required', 'integer', 'between:0,19'],
-            'mapping' => ['required', 'array:lead_name,mobile_number,location,requirement,assigned_to,project_category'],
+            'mapping' => ['required', 'array:mobile_number,lead_date,requirement,project_category'],
         ]);
 
         DB::transaction(function () use ($request, $import, $workbook, $importer) {
@@ -142,8 +207,8 @@ class LeadImportController extends Controller
             $rows = $workbook->rows($path, pathinfo($path, PATHINFO_EXTENSION), (int) $request->input('sheet'));
             $columns = array_keys(array_filter($rows[0] ?? [], fn ($header) => trim($header) !== ''));
             $mapping = $request->input('mapping', []);
-            foreach (['lead_name', 'mobile_number', 'location', 'requirement', 'assigned_to', 'project_category'] as $field) {
-                if ($field === 'mobile_number') {
+            foreach (['mobile_number', 'lead_date', 'requirement', 'project_category'] as $field) {
+                if (in_array($field, ['mobile_number', 'lead_date', 'project_category'], true)) {
                     $request->validate(['mapping.'.$field => ['required', 'integer', Rule::in($columns)]]);
                 } else {
                     $request->validate(['mapping.'.$field => ['nullable', 'integer', Rule::in($columns)]]);

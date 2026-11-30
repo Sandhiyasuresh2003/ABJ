@@ -21,7 +21,12 @@ class LeadActions
     {
         return DB::transaction(function () use ($user, $data) {
             $phone = LeadData::normalizePhone($data['mobile_number']);
+            $leadDate = $data['lead_date'] ?? null;
+            unset($data['lead_date']);
             $lead = Lead::create(array_merge($data, ['mobile_number' => $phone, 'normalized_mobile' => $phone, 'status' => 'Active', 'created_by' => $user->id]));
+            if ($leadDate) {
+                $lead->forceFill(['created_at' => $leadDate])->saveQuietly();
+            }
             if ($lead->assigned_to) {
                 LeadAssignment::create(['lead_id' => $lead->id, 'new_employee_id' => $lead->assigned_to, 'assigned_by' => $user->id, 'reason' => 'Initial import assignment']);
             }

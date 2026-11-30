@@ -15,8 +15,9 @@ class PublicHomeController extends Controller
 {
     public function index(Request $request): View|RedirectResponse
     {
-        if ($request->user()) {
-            return redirect()->route($request->user()->role === 'employee' ? 'employee.workspace' : 'dashboard');
+        $user = $request->user();
+        if ($user && $user->role !== 'employee') {
+            return redirect()->route('dashboard');
         }
 
         return view('agropro.index', [

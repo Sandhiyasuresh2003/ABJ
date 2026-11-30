@@ -31,6 +31,8 @@ Route::middleware(['auth', \App\Http\Middleware\LeadSecurityHeaders::class])->pr
     Route::get('/imports/create', [LeadImportController::class, 'create'])->name('imports.create');
     Route::get('/imports/template', [LeadImportController::class, 'template'])->name('imports.template');
     Route::post('/imports', [LeadImportController::class, 'store'])->middleware('throttle:6,1')->name('imports.store');
+    Route::get('/imports/{import}/errors', [LeadImportController::class, 'errors'])->whereNumber('import')->name('imports.errors');
+    Route::get('/imports/{import}/duplicates', [LeadImportController::class, 'duplicates'])->whereNumber('import')->name('imports.duplicates');
     Route::get('/imports/{import}', [LeadImportController::class, 'show'])->whereNumber('import')->name('imports.show');
     Route::post('/imports/{import}/preview', [LeadImportController::class, 'preview'])->whereNumber('import')->middleware('throttle:10,1')->name('imports.preview');
     Route::post('/imports/{import}/confirm', [LeadImportController::class, 'confirm'])->whereNumber('import')->middleware('throttle:6,1')->name('imports.confirm');

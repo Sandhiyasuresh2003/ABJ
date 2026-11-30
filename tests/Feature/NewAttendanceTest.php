@@ -142,7 +142,10 @@ class NewAttendanceTest extends TestCase
             ->assertSee('Total working days')
             ->assertSee('Days worked');
         $this->get(route('salary.index', ['month' => '2026-08']))
-            ->assertOk()->assertSee('Total working days')->assertDontSee('Manage attendance / Week Off');
+            ->assertOk()
+            ->assertSee('Total working days')
+            ->assertDontSee('Manage attendance / Week Off')
+            ->assertSee('<p class="text-xs text-slate-500">Total Monthly Salary (INR)</p><p class="mt-2 text-2xl font-bold">31,000.00</p>', false);
 
         $snapshot = app(SalaryCalculator::class)->calculate($employee, '2026-08');
         $summary = app(SalaryExport::class)->summary($snapshot);
@@ -152,6 +155,57 @@ class NewAttendanceTest extends TestCase
         $this->assertSame(17, $summary['Eligible calendar days']);
         $this->assertSame(6, $snapshot['recorded_days']);
         $this->assertSame(620000, $snapshot['earned_basic']);
+    }
+
+    public function test_salary_dashboard_shows_sunday_extra_pay_only_in_employee_rows(): void
+    {
+        $employee = $this->employee('Sunday Allowance');
+        $employee->salaryConfigurations()->create(['effective_month' => '2026-08-01', 'basic_salary' => 500]);
+        foreach (['2026-08-02', '2026-08-09', '2026-08-16'] as $date) {
+            $employee->attendanceRecords()->create(['attendance_date' => $date, 'status' => 'Present', 'check_in' => '10:30']);
+        }
+
+        $this->actingAs(User::factory()->create(['role' => 'admin']))
+            ->get(route('salary.index', ['month' => '2026-08']))
+            ->assertOk()
+            ->assertSee('Sunday extra pay')
+            ->assertSee('<p class="text-xs text-slate-500">Total Sunday Allowance (INR)</p><p class="mt-2 text-2xl font-bold">50.00</p>', false)
+            ->assertDontSee('Payable Sunday Allowance')
+            ->assertDontSee('Total Employees')
+            ->assertDontSee('Employees Present Today');
+    }
+
+    public function test_monthly_payroll_summarizes_late_unpaid_leave_and_all_monthly_advances(): void
+    {
+        $employee = $this->employee('Payroll Summary');
+        $employee->salaryConfigurations()->create(['effective_month' => '2026-08-01', 'basic_salary' => 31000]);
+        $employee->attendanceRecords()->create(['attendance_date' => '2026-08-03', 'status' => 'Late', 'check_in' => '10:30']);
+        $employee->attendanceRecords()->create(['attendance_date' => '2026-08-04', 'status' => 'Late', 'check_in' => '10:30']);
+        $employee->attendanceRecords()->create(['attendance_date' => '2026-08-05', 'status' => 'Leave']);
+        foreach (['2026-08-06', '2026-08-07', '2026-08-08'] as $date) {
+            $employee->attendanceRecords()->create(['attendance_date' => $date, 'status' => 'Casual Leave']);
+        }
+        $admin = User::factory()->create(['role' => 'admin']);
+        $unconfiguredEmployee = $this->employee('Advance Only');
+        SalaryAdvance::create([
+            'employee_id' => $employee->id, 'advance_date' => '2026-08-10',
+            'amount' => 2000, 'reason' => 'August advance', 'created_by' => $admin->id,
+        ]);
+        SalaryAdvance::create([
+            'employee_id' => $unconfiguredEmployee->id, 'advance_date' => '2026-08-15',
+            'amount' => 500, 'reason' => 'Advance without salary configuration', 'created_by' => $admin->id,
+        ]);
+        SalaryAdvance::create([
+            'employee_id' => $unconfiguredEmployee->id, 'advance_date' => '2026-09-15',
+            'amount' => 900, 'reason' => 'Different month', 'created_by' => $admin->id,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('salary.index', ['month' => '2026-08']))
+            ->assertOk()
+            ->assertSee('<p class="text-xs text-slate-500">Total Late Deduction (INR)</p><p class="mt-2 text-2xl font-bold">1,033.33</p>', false)
+            ->assertSee('<p class="text-xs text-slate-500">Total Unpaid Leave Deduction (INR)</p><p class="mt-2 text-2xl font-bold">3,100.00</p>', false)
+            ->assertSee('<p class="text-xs text-slate-500">Salary Advances Given (INR)</p><p class="mt-2 text-2xl font-bold">2,500.00</p>', false);
     }
 
     public function test_salary_advances_are_monthly_deductions_and_can_be_recorded_from_payroll(): void
