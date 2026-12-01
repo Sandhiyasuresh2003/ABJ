@@ -63,7 +63,7 @@
                     <div>
                         <label for="role" class="mb-1.5 block text-sm font-semibold">Account role <span class="text-rose-500">*</span></label>
                         <select id="role" class="field" name="role" required>
-                            @foreach($roles as $role)<option value="{{ $role }}" @selected(old('role',$selectedRole)===$role)>{{ ucfirst($role) }}</option>@endforeach
+                            @foreach($roles as $role)<option value="{{ $role }}" @selected(old('role',$selectedRole)===$role)>{{ ucwords(str_replace('_', ' ', $role)) }}</option>@endforeach
                         </select>
                         <p class="mt-1 text-xs text-slate-500">New accounts receive an email link to set their password.</p>
                         @error('role')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror

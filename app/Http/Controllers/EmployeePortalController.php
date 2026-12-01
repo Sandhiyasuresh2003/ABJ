@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Attendance;
 use App\Models\Employee;
+use App\Models\Lead;
 use App\Models\LeaveRequest;
 use App\Models\PermissionRequest;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -20,6 +22,22 @@ class EmployeePortalController extends Controller
             'attendanceCount' => $employee ? Attendance::where('employee_id', $employee->id)->count() : 0,
             'leaveCount' => $employee ? LeaveRequest::where('employee_id', $employee->id)->count() : 0,
             'permissionCount' => $employee ? PermissionRequest::where('employee_id', $employee->id)->count() : 0,
+            'bookingCount' => $this->monthlyBookings($employee?->id)->count(),
+        ]);
+    }
+
+    public function bookings(Request $request): View
+    {
+        $employee = $this->employeeFor($request);
+
+        return view('employee.bookings', [
+            'employee' => $employee,
+            'monthLabel' => now()->format('F Y'),
+            'bookings' => $this->monthlyBookings($employee?->id)
+                ->with('bookedBy')
+                ->latest('booked_at')
+                ->paginate(20)
+                ->withQueryString(),
         ]);
     }
 
@@ -77,5 +95,12 @@ class EmployeePortalController extends Controller
     private function employeeFor(Request $request): ?Employee
     {
         return Employee::query()->where('email', $request->user()->email)->first();
+    }
+
+    private function monthlyBookings(?int $employeeId): Builder
+    {
+        return Lead::query()
+            ->where('assigned_to', $employeeId ?? 0)
+            ->whereBetween('booked_at', [now()->startOfMonth()->startOfDay(), now()->endOfMonth()->endOfDay()]);
     }
 }

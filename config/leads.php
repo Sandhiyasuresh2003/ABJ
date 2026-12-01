@@ -2,7 +2,6 @@
 
 return [
     // Single-company installation. Add a tenant key and scope before multi-company use.
-    'phone_pattern' => '/^[6-9][0-9]{9}$/',
     'country_code' => '91',
     'max_upload_kb' => 5120,
     'max_rows' => 5000,
@@ -11,7 +10,8 @@ return [
     'preview_hours' => 24,
     'permissions' => [
         'admin' => ['create', 'import', 'assign', 'status', 'edit', 'followup', 'site_visit', 'book', 'mobile', 'export', 'history'],
+        'team_leader' => ['status', 'edit', 'site_visit_task', 'mobile', 'book'],
         'owner' => ['site_visit', 'book', 'mobile', 'import', 'export', 'history'],
-        'employee' => ['edit', 'followup', 'site_visit', 'book'],
+        'employee' => ['edit', 'followup', 'site_visit_task_request'],
     ],
 ];

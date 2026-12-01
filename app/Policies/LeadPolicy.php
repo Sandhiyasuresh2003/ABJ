@@ -2,7 +2,9 @@
 
 namespace App\Policies;
 
+use App\Models\Employee;
 use App\Models\Lead;
+use App\Models\LeadSiteVisitTask;
 use App\Models\User;
 
 class LeadPolicy
@@ -14,7 +16,7 @@ class LeadPolicy
 
     public function viewAny(User $user): bool
     {
-        return in_array($user->role, ['admin', 'owner', 'employee'], true);
+        return in_array($user->role, ['admin', 'owner', 'team_leader', 'employee'], true);
     }
 
     public function view(User $user, Lead $lead): bool
@@ -42,6 +44,12 @@ class LeadPolicy
         return $this->permitted($user, 'export');
     }
 
+    public function viewBookings(User $user): bool
+    {
+        return in_array($user->role, ['admin', 'owner', 'team_leader'], true)
+            && $this->permitted($user, 'book');
+    }
+
     public function update(User $user, Lead $lead): bool
     {
         return $this->view($user, $lead) && $this->permitted($user, 'edit');
@@ -65,6 +73,21 @@ class LeadPolicy
     public function siteVisit(User $user, Lead $lead): bool
     {
         return $this->view($user, $lead) && $this->permitted($user, 'site_visit');
+    }
+
+    public function requestSiteVisitTask(User $user, Lead $lead): bool
+    {
+        return $this->view($user, $lead) && $this->permitted($user, 'site_visit_task_request');
+    }
+
+    public function completeSiteVisitTask(User $user, Lead $lead, LeadSiteVisitTask $task): bool
+    {
+        return $user->role === 'team_leader'
+            && (int) $task->assigned_to === $user->id
+            && (int) $task->lead_id === $lead->id
+            && Employee::query()->where('email', $user->email)->where('employment_status', 'Active')->exists()
+            && $this->view($user, $lead)
+            && $this->permitted($user, 'site_visit_task');
     }
 
     public function book(User $user, Lead $lead): bool

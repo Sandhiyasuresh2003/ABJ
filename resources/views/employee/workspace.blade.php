@@ -16,11 +16,12 @@
         </dl>
     @endif
 </section>
-<div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
     @foreach([
         ['My attendance', $attendanceCount, route('employee.attendance')],
         ['My leave requests', $leaveCount, route('employee.leaves')],
         ['My permission requests', $permissionCount, route('employee.permissions')],
+        ['My bookings this month', $bookingCount, route('employee.bookings')],
     ] as [$label, $count, $url])
         <a href="{{ $url }}" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft transition hover:border-emerald-700">
             <p class="text-sm text-slate-500">{{ $label }}</p>

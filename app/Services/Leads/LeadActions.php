@@ -2,6 +2,7 @@
 
 namespace App\Services\Leads;
 
+use App\Models\Employee;
 use App\Models\Lead;
 use App\Models\LeadAssignment;
 use App\Models\LeadAudit;
@@ -47,9 +48,16 @@ class LeadActions
             if ($locked->assigned_to == $employeeId) {
                 return;
             }
+            $previousEmployee = $locked->employee()->value('name');
+            $newEmployee = $employeeId
+                ? Employee::query()->whereKey($employeeId)->value('name')
+                : null;
             LeadAssignment::create(['lead_id' => $locked->id, 'previous_employee_id' => $locked->assigned_to, 'new_employee_id' => $employeeId, 'assigned_by' => $user->id, 'reason' => $reason]);
             $locked->update(['assigned_to' => $employeeId]);
-            self::audit($user, 'assigned', $locked, ['employee_id' => $employeeId]);
+            self::audit($user, 'assigned', $locked, [
+                'employee_id' => $employeeId,
+                'changes' => ['assigned_to' => ['from' => $previousEmployee ?? 'Unassigned', 'to' => $newEmployee ?? 'Unassigned']],
+            ]);
         }, 3);
     }
 }

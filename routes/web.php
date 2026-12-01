@@ -1,28 +1,42 @@
 <?php
 
+use App\Http\Controllers\Admin\AboutUsPageController;
+use App\Http\Controllers\Admin\BannerImageController;
+use App\Http\Controllers\Admin\ClientTestimonialController;
+use App\Http\Controllers\Admin\LatestNewsController;
 use App\Http\Controllers\Admin\PasswordRecoveryCodeController;
+use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\AttendanceController;
-use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\AccountPasswordSetupController;
+use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
+use App\Http\Controllers\BookingController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\PropertyDocumentController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\EmployeePortalController;
+use App\Http\Controllers\EmployeeSalaryRequestController;
+use App\Http\Controllers\LeadActivityController;
+use App\Http\Controllers\LeadController;
+use App\Http\Controllers\LeadImportController;
+use App\Http\Controllers\LeadSiteVisitTaskController;
 use App\Http\Controllers\LeaveRequestController;
 use App\Http\Controllers\NewAttendanceController;
 use App\Http\Controllers\PermissionRequestController;
 use App\Http\Controllers\PettyCashController;
-use App\Http\Controllers\RequestReviewController;
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\LeadController;
-use App\Http\Controllers\LeadActivityController;
-use App\Http\Controllers\LeadImportController;
-use App\Http\Controllers\PublicHomeController;
+use App\Http\Controllers\PropertyDocumentController;
 use App\Http\Controllers\PublicCallbackRequestController;
+use App\Http\Controllers\PublicHomeController;
+use App\Http\Controllers\PublicLatestNewsController;
+use App\Http\Controllers\PublicServiceController;
+use App\Http\Controllers\PublicSiteVisitBookingController;
+use App\Http\Controllers\RequestReviewController;
+use App\Http\Controllers\SalaryController;
+use App\Http\Middleware\LeadSecurityHeaders;
+use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', \App\Http\Middleware\LeadSecurityHeaders::class])->prefix('leads')->name('leads.')->group(function () {
+Route::middleware(['auth', LeadSecurityHeaders::class])->prefix('leads')->name('leads.')->group(function () {
     Route::get('/dashboard', [LeadController::class, 'dashboard'])->name('dashboard');
+    Route::get('/tl-updates', [LeadController::class, 'tlUpdates'])->name('tl-updates');
     Route::get('/', [LeadController::class, 'index'])->name('index');
     Route::get('/create', [LeadController::class, 'create'])->name('create');
     Route::post('/', [LeadController::class, 'store'])->middleware('throttle:30,1')->name('store');
@@ -44,6 +58,8 @@ Route::middleware(['auth', \App\Http\Middleware\LeadSecurityHeaders::class])->pr
     Route::post('/{lead}/assign', [LeadController::class, 'assign'])->whereNumber('lead')->name('assign');
     Route::patch('/{lead}/status', [LeadController::class, 'status'])->whereNumber('lead')->name('status');
     Route::post('/{lead}/site-visits', [LeadActivityController::class, 'storeSiteVisit'])->whereNumber('lead')->name('site-visits.store');
+    Route::post('/{lead}/site-visit-tasks', [LeadSiteVisitTaskController::class, 'store'])->whereNumber('lead')->name('site-visit-tasks.store');
+    Route::patch('/{lead}/site-visit-tasks/{task}', [LeadSiteVisitTaskController::class, 'update'])->whereNumber('lead')->whereNumber('task')->name('site-visit-tasks.update');
     Route::post('/{lead}/book', [LeadActivityController::class, 'book'])->whereNumber('lead')->name('book');
     Route::get('/{lead}/followups/create', [LeadController::class, 'followup'])->whereNumber('lead')->name('followup');
     Route::post('/{lead}/followups', [LeadController::class, 'storeFollowup'])->whereNumber('lead')->middleware('throttle:30,1')->name('followups.store');
@@ -62,17 +78,17 @@ Route::match(['get', 'post'], '/request-review/{kind}/{id}/{decision}', RequestR
     ->name('requests.review');
 
 Route::get('/', [PublicHomeController::class, 'index'])->name('home');
-Route::get('/services/{service}', [\App\Http\Controllers\PublicServiceController::class, 'show'])
+Route::get('/services/{service}', [PublicServiceController::class, 'show'])
     ->whereNumber('service')
     ->name('services.show');
-Route::post('/services/{service}/site-visit', [\App\Http\Controllers\PublicSiteVisitBookingController::class, 'store'])
+Route::post('/services/{service}/site-visit', [PublicSiteVisitBookingController::class, 'store'])
     ->whereNumber('service')
     ->middleware('throttle:6,1')
     ->name('services.site-visit.store');
 Route::post('/callback-requests', [PublicCallbackRequestController::class, 'store'])
     ->middleware('throttle:6,1')
     ->name('callback-requests.store');
-Route::get('/latest-news/{latestNews}', [\App\Http\Controllers\PublicLatestNewsController::class, 'show'])
+Route::get('/latest-news/{latestNews}', [PublicLatestNewsController::class, 'show'])
     ->whereNumber('latestNews')
     ->name('latest-news.show');
 Route::middleware('guest')->group(function () {
@@ -95,11 +111,17 @@ Route::middleware('guest')->group(function () {
         ->name('account.password.setup.update');
 });
 Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
+Route::middleware('auth')->group(function () {
+    Route::get('/bookings', [BookingController::class, 'index'])->name('bookings.index');
+    Route::get('/bookings/lookup', [BookingController::class, 'lookup'])->middleware('throttle:30,1')->name('bookings.lookup');
+    Route::post('/bookings', [BookingController::class, 'store'])->middleware('throttle:10,1')->name('bookings.store');
+});
 
 Route::middleware(['auth', 'employee'])->prefix('employee')->name('employee.')->group(function () {
-    Route::get('/requests/{kind}/create', [\App\Http\Controllers\EmployeeSalaryRequestController::class, 'create'])->whereIn('kind', ['leave', 'permission'])->name('requests.create');
-    Route::post('/requests/{kind}', [\App\Http\Controllers\EmployeeSalaryRequestController::class, 'store'])->whereIn('kind', ['leave', 'permission'])->middleware('throttle:10,1')->name('requests.store');
+    Route::get('/requests/{kind}/create', [EmployeeSalaryRequestController::class, 'create'])->whereIn('kind', ['leave', 'permission'])->name('requests.create');
+    Route::post('/requests/{kind}', [EmployeeSalaryRequestController::class, 'store'])->whereIn('kind', ['leave', 'permission'])->middleware('throttle:10,1')->name('requests.store');
     Route::get('/workspace', [EmployeePortalController::class, 'workspace'])->name('workspace');
+    Route::get('/bookings', [EmployeePortalController::class, 'bookings'])->name('bookings');
     Route::get('/attendance', [EmployeePortalController::class, 'attendance'])->name('attendance');
     Route::get('/new-attendance', [NewAttendanceController::class, 'employee'])->name('new-attendance');
     Route::get('/leave-requests', [EmployeePortalController::class, 'leaves'])->name('leaves');
@@ -121,36 +143,36 @@ Route::middleware(['auth', 'employee'])->prefix('employee')->name('employee.')->
 });
 
 Route::middleware(['auth', 'admin'])->group(function () {
-    Route::get('/admin/about-us', [\App\Http\Controllers\Admin\AboutUsPageController::class, 'edit'])->name('admin.about-us.edit');
-    Route::put('/admin/about-us', [\App\Http\Controllers\Admin\AboutUsPageController::class, 'update'])->name('admin.about-us.update');
-    Route::get('/admin/banners', [\App\Http\Controllers\Admin\BannerImageController::class, 'index'])->name('admin.banners.index');
-    Route::post('/admin/banners', [\App\Http\Controllers\Admin\BannerImageController::class, 'store'])->name('admin.banners.store');
-    Route::delete('/admin/banners/{banner}', [\App\Http\Controllers\Admin\BannerImageController::class, 'destroy'])->name('admin.banners.destroy');
-    Route::get('/admin/services', [\App\Http\Controllers\Admin\ServiceController::class, 'index'])->name('admin.services.index');
-    Route::post('/admin/services', [\App\Http\Controllers\Admin\ServiceController::class, 'store'])->name('admin.services.store');
-    Route::put('/admin/services/{service}', [\App\Http\Controllers\Admin\ServiceController::class, 'update'])->name('admin.services.update');
-    Route::delete('/admin/services/{service}', [\App\Http\Controllers\Admin\ServiceController::class, 'destroy'])->name('admin.services.destroy');
-    Route::get('/admin/client-feedback', [\App\Http\Controllers\Admin\ClientTestimonialController::class, 'index'])->name('admin.client-feedback.index');
-    Route::post('/admin/client-feedback', [\App\Http\Controllers\Admin\ClientTestimonialController::class, 'store'])->name('admin.client-feedback.store');
-    Route::put('/admin/client-feedback/{testimonial}', [\App\Http\Controllers\Admin\ClientTestimonialController::class, 'update'])->name('admin.client-feedback.update');
-    Route::delete('/admin/client-feedback/{testimonial}', [\App\Http\Controllers\Admin\ClientTestimonialController::class, 'destroy'])->name('admin.client-feedback.destroy');
-    Route::get('/admin/latest-news', [\App\Http\Controllers\Admin\LatestNewsController::class, 'index'])->name('admin.latest-news.index');
-    Route::post('/admin/latest-news', [\App\Http\Controllers\Admin\LatestNewsController::class, 'store'])->name('admin.latest-news.store');
-    Route::put('/admin/latest-news/{latestNews}', [\App\Http\Controllers\Admin\LatestNewsController::class, 'update'])->name('admin.latest-news.update');
-    Route::delete('/admin/latest-news/{latestNews}/gallery/{galleryImage}', [\App\Http\Controllers\Admin\LatestNewsController::class, 'destroyGalleryImage'])->name('admin.latest-news.gallery.destroy');
-    Route::delete('/admin/latest-news/{latestNews}', [\App\Http\Controllers\Admin\LatestNewsController::class, 'destroy'])->name('admin.latest-news.destroy');
+    Route::get('/admin/about-us', [AboutUsPageController::class, 'edit'])->name('admin.about-us.edit');
+    Route::put('/admin/about-us', [AboutUsPageController::class, 'update'])->name('admin.about-us.update');
+    Route::get('/admin/banners', [BannerImageController::class, 'index'])->name('admin.banners.index');
+    Route::post('/admin/banners', [BannerImageController::class, 'store'])->name('admin.banners.store');
+    Route::delete('/admin/banners/{banner}', [BannerImageController::class, 'destroy'])->name('admin.banners.destroy');
+    Route::get('/admin/services', [ServiceController::class, 'index'])->name('admin.services.index');
+    Route::post('/admin/services', [ServiceController::class, 'store'])->name('admin.services.store');
+    Route::put('/admin/services/{service}', [ServiceController::class, 'update'])->name('admin.services.update');
+    Route::delete('/admin/services/{service}', [ServiceController::class, 'destroy'])->name('admin.services.destroy');
+    Route::get('/admin/client-feedback', [ClientTestimonialController::class, 'index'])->name('admin.client-feedback.index');
+    Route::post('/admin/client-feedback', [ClientTestimonialController::class, 'store'])->name('admin.client-feedback.store');
+    Route::put('/admin/client-feedback/{testimonial}', [ClientTestimonialController::class, 'update'])->name('admin.client-feedback.update');
+    Route::delete('/admin/client-feedback/{testimonial}', [ClientTestimonialController::class, 'destroy'])->name('admin.client-feedback.destroy');
+    Route::get('/admin/latest-news', [LatestNewsController::class, 'index'])->name('admin.latest-news.index');
+    Route::post('/admin/latest-news', [LatestNewsController::class, 'store'])->name('admin.latest-news.store');
+    Route::put('/admin/latest-news/{latestNews}', [LatestNewsController::class, 'update'])->name('admin.latest-news.update');
+    Route::delete('/admin/latest-news/{latestNews}/gallery/{galleryImage}', [LatestNewsController::class, 'destroyGalleryImage'])->name('admin.latest-news.gallery.destroy');
+    Route::delete('/admin/latest-news/{latestNews}', [LatestNewsController::class, 'destroy'])->name('admin.latest-news.destroy');
 
     Route::prefix('employee-salary')->name('salary.')->group(function () {
-        Route::get('/', [\App\Http\Controllers\SalaryController::class, 'index'])->name('index');
-        Route::get('/advances', [\App\Http\Controllers\SalaryController::class, 'advances'])->name('advances');
-        Route::post('/advances', [\App\Http\Controllers\SalaryController::class, 'storeAdvance'])->name('advances.store');
-        Route::delete('/advances/{advance}', [\App\Http\Controllers\SalaryController::class, 'destroyAdvance'])->whereNumber('advance')->name('advances.destroy');
-        Route::get('/employees/{employee}/configuration', [\App\Http\Controllers\SalaryController::class, 'configure'])->name('configure');
-        Route::post('/employees/{employee}/configuration', [\App\Http\Controllers\SalaryController::class, 'saveConfiguration'])->name('configuration.save');
-        Route::post('/employees/{employee}/generate', [\App\Http\Controllers\SalaryController::class, 'generate'])->name('generate');
-        Route::get('/statements/{statement}', [\App\Http\Controllers\SalaryController::class, 'show'])->name('show');
-        Route::post('/statements/{statement}/{action}', [\App\Http\Controllers\SalaryController::class, 'change'])->whereIn('action', ['finalize', 'revise', 'adjust', 'payment'])->name('change');
-        Route::get('/statements/{statement}/export/{format}', [\App\Http\Controllers\SalaryController::class, 'export'])->whereIn('format', ['xlsx', 'pdf'])->middleware('throttle:10,1')->name('export');
+        Route::get('/', [SalaryController::class, 'index'])->name('index');
+        Route::get('/advances', [SalaryController::class, 'advances'])->name('advances');
+        Route::post('/advances', [SalaryController::class, 'storeAdvance'])->name('advances.store');
+        Route::delete('/advances/{advance}', [SalaryController::class, 'destroyAdvance'])->whereNumber('advance')->name('advances.destroy');
+        Route::get('/employees/{employee}/configuration', [SalaryController::class, 'configure'])->name('configure');
+        Route::post('/employees/{employee}/configuration', [SalaryController::class, 'saveConfiguration'])->name('configuration.save');
+        Route::post('/employees/{employee}/generate', [SalaryController::class, 'generate'])->name('generate');
+        Route::get('/statements/{statement}', [SalaryController::class, 'show'])->name('show');
+        Route::post('/statements/{statement}/{action}', [SalaryController::class, 'change'])->whereIn('action', ['finalize', 'revise', 'adjust', 'payment'])->name('change');
+        Route::get('/statements/{statement}/export/{format}', [SalaryController::class, 'export'])->whereIn('format', ['xlsx', 'pdf'])->middleware('throttle:10,1')->name('export');
     });
     Route::get('/documents', [PropertyDocumentController::class, 'index'])->name('documents.index');
     Route::post('/documents', [PropertyDocumentController::class, 'store'])->middleware('throttle:20,1')->name('documents.store');

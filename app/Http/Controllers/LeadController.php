@@ -7,19 +7,21 @@ use App\Http\Requests\Leads\LeadFilterRequest;
 use App\Http\Requests\Leads\SaveLeadRequest;
 use App\Models\Employee;
 use App\Models\Lead;
+use App\Models\LeadAudit;
 use App\Models\SiteVisit;
+use App\Models\User;
 use App\Services\Leads\LeadActions;
 use App\Services\Leads\LeadData;
 use App\Services\Leads\LeadQuery;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Illuminate\Support\Carbon;
 
 class LeadController extends Controller
 {
@@ -89,6 +91,25 @@ class LeadController extends Controller
         ]);
     }
 
+    public function tlUpdates(Request $request)
+    {
+        abort_unless($request->user()->role === 'employee', 403);
+        Gate::authorize('viewAny', Lead::class);
+        LeadActions::audit($request->user(), 'tl_updates_viewed');
+
+        $audits = LeadAudit::query()
+            ->whereIn('lead_id', Lead::visibleTo($request->user())->select('id'))
+            ->whereIn('event', ['updated', 'status_changed', 'assigned', 'site_visit_success', 'site_visit_failed'])
+            ->whereNotNull('metadata->changes')
+            ->whereHas('actor', fn ($query) => $query->where('role', 'team_leader'))
+            ->with(['actor', 'lead.employee'])
+            ->latest('id')
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('leads.tl-updates', compact('audits'));
+    }
+
     public function create()
     {
         Gate::authorize('create', Lead::class);
@@ -111,11 +132,32 @@ class LeadController extends Controller
     {
         Gate::authorize('view', $lead);
         LeadActions::audit($request->user(), 'viewed', $lead);
+        $employee = $request->user()->role === 'employee'
+            ? Employee::query()->where('email', $request->user()->email)->where('employment_status', 'Active')->first()
+            : null;
+        $siteVisitTasks = $lead->siteVisitTasks()->with(['employee', 'teamLeader', 'requester', 'completer']);
+        if ($request->user()->role === 'employee') {
+            $siteVisitTasks->where('employee_id', $employee?->id ?? 0);
+        } elseif ($request->user()->role === 'team_leader') {
+            $siteVisitTasks->where('assigned_to', $request->user()->id);
+        }
+        $activeSiteVisitTask = (clone $siteVisitTasks)
+            ->where('status', 'assigned')
+            ->latest('id')
+            ->first();
 
         return view('leads.show', [
             'lead' => $lead->load(['employee', 'creator', 'lastFollowup', 'bookedBy']),
             'followups' => $lead->followups()->with('creator')->orderBy('followup_at')->orderBy('id')->paginate(15, ['*'], 'followup_page')->withQueryString(),
             'siteVisits' => $lead->siteVisits()->with('creator')->orderByDesc('visit_date')->orderByDesc('id')->paginate(10, ['*'], 'site_visit_page')->withQueryString(),
+            'siteVisitTasks' => $siteVisitTasks->latest('id')->paginate(10, ['*'], 'site_visit_task_page')->withQueryString(),
+            'activeSiteVisitTask' => $activeSiteVisitTask,
+            'teamLeaders' => $request->user()->role === 'employee'
+                ? User::query()->where('role', 'team_leader')
+                    ->whereIn('email', Employee::query()->where('employment_status', 'Active')->select('email'))
+                    ->orderBy('name')
+                    ->get()
+                : collect(),
             'assignments' => $lead->assignments()->with(['previousEmployee', 'newEmployee', 'actor'])->latest('id')->paginate(10, ['*'], 'assignment_page')->withQueryString(),
             'audits' => $lead->audits()->with('actor')->latest('id')->paginate(10, ['*'], 'audit_page')->withQueryString(),
         ]);
@@ -150,8 +192,27 @@ class LeadController extends Controller
                 if (isset($data['mobile_number'])) {
                     $data['normalized_mobile'] = $data['mobile_number'];
                 }
+                $changes = [];
+                foreach ($data as $field => $value) {
+                    if ($field === 'normalized_mobile') {
+                        continue;
+                    }
+                    $previous = $locked->getAttribute($field);
+                    if ((string) ($previous ?? '') === (string) ($value ?? '')) {
+                        continue;
+                    }
+                    $changes[$field] = [
+                        'from' => $field === 'mobile_number' ? $this->maskMobile((string) $previous) : ($previous ?? ''),
+                        'to' => $field === 'mobile_number' ? $this->maskMobile((string) $value) : ($value ?? ''),
+                    ];
+                }
                 $locked->update($data);
-                LeadActions::audit($request->user(), 'updated', $locked, ['fields' => array_keys($data)]);
+                if ($changes) {
+                    LeadActions::audit($request->user(), 'updated', $locked, [
+                        'fields' => array_keys($changes),
+                        'changes' => $changes,
+                    ]);
+                }
             }, 3);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['mobile_number' => 'This mobile number already belongs to a lead.']);
@@ -189,7 +250,12 @@ class LeadController extends Controller
                 return;
             }
             $locked->update(['status' => $data['status']]);
-            LeadActions::audit($request->user(), 'status_changed', $locked, ['from' => $previous, 'to' => $data['status'], 'reason' => $data['reason']]);
+            LeadActions::audit($request->user(), 'status_changed', $locked, [
+                'from' => $previous,
+                'to' => $data['status'],
+                'reason' => $data['reason'],
+                'changes' => ['status' => ['from' => $previous, 'to' => $data['status']]],
+            ]);
         }, 3);
 
         return redirect()->route('leads.show', $lead)->with('success', 'Lead status saved.');
@@ -230,5 +296,12 @@ class LeadController extends Controller
             }
             fclose($output);
         }, 'abj-leads.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    private function maskMobile(string $mobile): string
+    {
+        $normalized = LeadData::normalizePhone($mobile);
+
+        return str_repeat('*', max(0, strlen($normalized) - 4)).substr($normalized, -4);
     }
 }

@@ -27,7 +27,7 @@ class LeadData
     {
         return [
             'lead_name' => ['required', 'string', 'max:150'],
-            'mobile_number' => ['required', 'string', 'max:25', 'regex:'.config('leads.phone_pattern')],
+            'mobile_number' => ['required', 'string', 'max:25'],
             'location' => ['required', 'string', 'max:150'],
             'requirement' => ['required', 'string', 'max:1000'],
             'project_category' => ['required', 'string', 'max:100'],

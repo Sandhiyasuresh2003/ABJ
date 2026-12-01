@@ -20,4 +20,9 @@ class LeadAudit extends Model
     {
         return $this->belongsTo(User::class, 'user_id');
     }
+
+    public function lead(): BelongsTo
+    {
+        return $this->belongsTo(Lead::class);
+    }
 }

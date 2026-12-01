@@ -8,7 +8,7 @@
     @csrf @if($editing) @method('PUT') @endif
     @if(!$editing || auth()->user()->role!=='employee')
     <div class="mb-5"><label for="lead-name" class="mb-1 block text-sm font-semibold">Lead name *</label><input id="lead-name" class="field" name="lead_name" maxlength="150" value="{{ old('lead_name',$lead->lead_name) }}" required></div>
-    <div class="mb-5"><label for="mobile" class="mb-1 block text-sm font-semibold">Mobile number *</label><input id="mobile" class="field" type="tel" name="mobile_number" maxlength="25" value="{{ old('mobile_number',$lead->mobile_number) }}" required><p class="mt-1 text-xs text-slate-500">Indian mobile number; +91, spaces and separators are accepted.</p></div>
+    <div class="mb-5"><label for="mobile" class="mb-1 block text-sm font-semibold">Mobile number *</label><input id="mobile" class="field" type="tel" name="mobile_number" maxlength="25" value="{{ old('mobile_number',$lead->mobile_number) }}" required><p class="mt-1 text-xs text-slate-500">Spaces and common separators are removed automatically.</p></div>
     @else<p class="mb-5 font-semibold">{{ $lead->lead_name }} · {{ $lead->displayMobile(auth()->user()) }}</p>@endif
     <div class="mb-5"><label for="project-category" class="mb-1 block text-sm font-semibold">Project category *</label><input id="project-category" class="field" name="project_category" maxlength="100" value="{{ old('project_category',$lead->project_category ?? '') }}" required></div>
     <div class="mb-5"><label for="lead-location" class="mb-1 block text-sm font-semibold">Location *</label><input id="lead-location" class="field" name="location" maxlength="150" value="{{ old('location',$lead->location) }}" required></div>

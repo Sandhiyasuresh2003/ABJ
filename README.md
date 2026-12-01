@@ -75,3 +75,15 @@ Set `APP_URL` to the application's externally reachable URL so the MD can open e
 Password recovery does not send email. A signed-in administrator can open **Recovery codes** in the sidebar, select the account, and generate a one-time recovery code. Share the code with the account owner through a trusted channel; it is displayed only once, stored hashed, expires after 30 days, and is invalidated when used or replaced. The account owner enters their email and recovery code on the Forgot password page, then sets and confirms a new password. The verification session expires after 10 minutes.
 
 Run `php artisan migrate` after deploying to create the recovery-code table.
+
+## Team Leader lead workflow
+
+Assign an employee account the **Team Leader** role from Employees. Team Leaders can view every lead and update lead details and status. An employee can send a scheduled site visit request to a Team Leader; only that assigned Team Leader can mark it Success or Failed. Successful visits are also added to completed site visit history.
+
+Employees can use **TL updates** beside My assigned leads to review Team Leader changes and visit results, with the newest change first and new values highlighted. Leads changed by a Team Leader and leads with a Success or Failed visit result are prioritized at the top of the employee’s lead list.
+
+Run `php artisan migrate` after deploying to create or update the site visit task table.
+
+## Booking workflow
+
+Admins, Owners, and Team Leaders can open **Bookings**, enter a lead phone number, and record its booking date. The lead’s assigned employee is shown automatically; a lead can only be booked once. Employees can view only their own bookings for the current month from **My bookings**.

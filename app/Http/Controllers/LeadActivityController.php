@@ -4,10 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Lead;
 use App\Services\Leads\LeadActions;
+use App\Services\Leads\LeadBooking;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\ValidationException;
 
 class LeadActivityController extends Controller
 {
@@ -36,23 +36,14 @@ class LeadActivityController extends Controller
         return redirect()->route('leads.show', $lead)->with('success', 'Completed site visit recorded.');
     }
 
-    public function book(Request $request, Lead $lead)
+    public function book(Request $request, Lead $lead, LeadBooking $booking)
     {
         Gate::authorize('book', $lead);
         $data = $request->validate([
             'booked_at' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.today()->toDateString(), 'after_or_equal:'.$lead->created_at->toDateString()],
         ]);
 
-        DB::transaction(function () use ($request, $lead, $data) {
-            $locked = Lead::query()->whereKey($lead->id)->lockForUpdate()->firstOrFail();
-            Gate::authorize('book', $locked);
-            if ($locked->booked_at) {
-                throw ValidationException::withMessages(['booked_at' => 'This lead is already marked as booked.']);
-            }
-
-            $locked->update(['booked_at' => $data['booked_at'], 'booked_by' => $request->user()->id]);
-            LeadActions::audit($request->user(), 'lead_booked', $locked, ['booked_at' => $data['booked_at']]);
-        }, 3);
+        $booking->book($request->user(), $lead, $data['booked_at']);
 
         return redirect()->route('leads.show', $lead)->with('success', 'Client marked as booked.');
     }

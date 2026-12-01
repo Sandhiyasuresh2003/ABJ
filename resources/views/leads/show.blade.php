@@ -41,6 +41,86 @@
     <form id="lead-status" method="POST" action="{{ route('leads.status',$lead) }}" class="mt-6 scroll-mt-24 flex flex-wrap items-end gap-3 border-t border-slate-100 pt-5" onsubmit="return confirm('Change this lead’s status? Its records will remain in history.')">@csrf @method('PATCH')<div><label for="new-status" class="mb-1 block text-sm font-semibold">Change status</label><select id="new-status" class="field" name="status">@foreach(['Active','Inactive'] as $status)<option @selected($lead->status===$status)>{{ $status }}</option>@endforeach</select></div><div class="min-w-48 flex-1"><label for="status-reason" class="mb-1 block text-sm font-semibold">Reason *</label><input id="status-reason" class="field" name="reason" maxlength="1000" value="{{ old('reason') }}" required></div><button class="btn btn-light">Save status</button></form>
     @endcan
 </article>
+@if(in_array(auth()->user()->role, ['employee', 'team_leader'], true))
+<section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-soft">
+    <h2 class="text-lg font-bold">Site visit follow-up</h2>
+    @if(auth()->user()->role === 'employee')
+        <p class="mt-1 text-sm text-slate-500">Send a scheduled site visit to a Team Leader. They will follow up and update the result.</p>
+        @if($activeSiteVisitTask)
+            <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                <p class="font-semibold text-amber-900">Assigned to {{ $activeSiteVisitTask->teamLeader->name }} · {{ $activeSiteVisitTask->visit_date->format('d M Y') }}</p>
+                <p class="mt-1 text-sm text-amber-900">Waiting for the Team Leader to update the visit result.</p>
+                @if($activeSiteVisitTask->details)<p class="mt-2 whitespace-pre-wrap text-sm text-amber-900">{{ $activeSiteVisitTask->details }}</p>@endif
+            </div>
+        @elseif($teamLeaders->isNotEmpty())
+            <form method="POST" action="{{ route('leads.site-visit-tasks.store', $lead) }}" class="mt-4 grid gap-3 sm:grid-cols-2">
+                @csrf
+                <div>
+                    <label for="visit-team-leader" class="mb-1 block text-sm font-semibold">Assign to Team Leader *</label>
+                    <select id="visit-team-leader" class="field" name="assigned_to" required>
+                        <option value="">Select a Team Leader</option>
+                        @foreach($teamLeaders as $teamLeader)
+                            <option value="{{ $teamLeader->id }}" @selected(old('assigned_to') == $teamLeader->id)>{{ $teamLeader->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label for="assigned-visit-date" class="mb-1 block text-sm font-semibold">Visit date *</label>
+                    <input id="assigned-visit-date" class="field" type="date" name="visit_date" min="{{ today()->toDateString() }}" value="{{ old('visit_date') }}" required>
+                </div>
+                <div class="sm:col-span-2">
+                    <label for="assigned-visit-details" class="mb-1 block text-sm font-semibold">Visit details</label>
+                    <input id="assigned-visit-details" class="field" name="details" maxlength="2000" value="{{ old('details') }}">
+                </div>
+                <button class="btn btn-primary sm:col-span-2 sm:justify-self-start">Assign site visit to TL</button>
+            </form>
+        @else
+            <p class="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No Team Leader account is available for assignment.</p>
+        @endif
+    @else
+        <p class="mt-1 text-sm text-slate-500">Review assigned site visits and update their outcome.</p>
+        @if($activeSiteVisitTask)
+            <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                <p class="font-semibold text-amber-900">Requested by {{ $activeSiteVisitTask->employee->name }} · {{ $activeSiteVisitTask->visit_date->format('d M Y') }}</p>
+                @if($activeSiteVisitTask->details)<p class="mt-1 whitespace-pre-wrap text-sm text-amber-900">{{ $activeSiteVisitTask->details }}</p>@endif
+                <form method="POST" action="{{ route('leads.site-visit-tasks.update', [$lead, $activeSiteVisitTask]) }}" class="mt-4 grid gap-3 sm:grid-cols-[1fr_2fr_auto]">
+                    @csrf
+                    @method('PATCH')
+                    <div>
+                        <label for="visit-outcome-{{ $activeSiteVisitTask->id }}" class="mb-1 block text-sm font-semibold">Outcome</label>
+                        <select id="visit-outcome-{{ $activeSiteVisitTask->id }}" class="field" name="status" required>
+                            <option value="success">Success</option>
+                            <option value="failed">Failed</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="visit-notes-{{ $activeSiteVisitTask->id }}" class="mb-1 block text-sm font-semibold">Outcome notes</label>
+                        <input id="visit-notes-{{ $activeSiteVisitTask->id }}" class="field" name="outcome_notes" maxlength="2000">
+                    </div>
+                    <button class="btn btn-primary self-end">Save outcome</button>
+                </form>
+            </div>
+        @else
+            <p class="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No active site visit is assigned to you for this lead.</p>
+        @endif
+    @endif
+    <div class="mt-5 space-y-3">
+        @forelse($siteVisitTasks as $task)
+            <article class="rounded-xl border border-slate-200 p-4">
+                <div class="flex flex-wrap justify-between gap-2">
+                    <p class="font-semibold">{{ $task->status === 'success' ? 'Success' : ucfirst($task->status) }} · {{ $task->visit_date->format('d M Y') }} · {{ $task->employee->name }}</p>
+                    <p class="text-xs text-slate-500">Assigned to {{ $task->teamLeader->name }}@if($task->completer) · Updated by {{ $task->completer->name }}@endif</p>
+                </div>
+                @if($task->details)<p class="mt-2 whitespace-pre-wrap text-sm">{{ $task->details }}</p>@endif
+                @if($task->outcome_notes)<p class="mt-2 whitespace-pre-wrap text-sm text-slate-600">Outcome notes: {{ $task->outcome_notes }}</p>@endif
+            </article>
+        @empty
+            <p class="py-3 text-sm text-slate-500">No site visits have been requested.</p>
+        @endforelse
+    </div>
+    <div class="mt-4">{{ $siteVisitTasks->links() }}</div>
+</section>
+@endif
 <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-soft">
     <h2 class="mb-1 text-lg font-bold">Completed site visit history</h2>
     <p class="mb-4 text-xs text-slate-500">Permanent entries · newest first.</p>

@@ -12,6 +12,7 @@ return [
             ['label' => 'Homepage Services', 'icon' => '▦', 'route' => 'admin.services.index', 'active' => 'admin.services.*'],
             ['label' => 'Latest News', 'icon' => '▤', 'route' => 'admin.latest-news.index', 'active' => 'admin.latest-news.*'],
             ['label' => 'Leads', 'icon' => '◉', 'route' => 'leads.dashboard', 'active' => 'leads.*'],
+            ['label' => 'Bookings', 'icon' => '▣', 'route' => 'bookings.index', 'active' => 'bookings.*'],
             ['label' => 'Leave Request', 'icon' => '▣', 'route' => 'leaves.index', 'active' => 'leaves.*'],
             ['label' => 'New Attendance', 'icon' => '◷', 'route' => 'new-attendance.index', 'active' => 'new-attendance.*'],
             ['label' => 'Permissions', 'icon' => '◴', 'route' => 'permissions.index', 'active' => 'permissions.*'],
@@ -20,7 +21,7 @@ return [
             ['label' => 'Recovery codes', 'icon' => '♧', 'route' => 'admin.password-recovery-codes.index', 'active' => 'admin.password-recovery-codes.*'],
         ],
         'employee' => [
-            ['label' => 'Bookings', 'icon' => '▣', 'route' => 'employee.module', 'params' => ['module' => 'bookings'], 'active' => 'employee.module'],
+            ['label' => 'Bookings', 'icon' => '▣', 'route' => 'employee.bookings', 'active' => 'employee.bookings'],
             ['label' => 'Dashboard', 'icon' => '▦', 'route' => 'employee.workspace', 'active' => 'employee.workspace'],
             ['label' => 'Leads', 'icon' => '◉', 'route' => 'leads.dashboard', 'active' => 'leads.*'],
             ['label' => 'Leave Request', 'icon' => '▣', 'route' => 'employee.leaves', 'active' => 'employee.leaves'],
@@ -28,9 +29,13 @@ return [
             ['label' => 'Permissions', 'icon' => '◴', 'route' => 'employee.permissions', 'active' => 'employee.permissions'],
             ['label' => 'Reports', 'icon' => '▤', 'route' => 'employee.module', 'params' => ['module' => 'reports'], 'active' => 'employee.module'],
         ],
+        'team_leader' => [
+            ['label' => 'Bookings', 'icon' => '▣', 'route' => 'bookings.index', 'active' => 'bookings.*'],
+            ['label' => 'Leads', 'icon' => '◉', 'route' => 'leads.dashboard', 'active' => 'leads.*'],
+        ],
         'owner' => [
             ['label' => 'About Us', 'icon' => '▧', 'route' => 'admin.about-us.edit', 'active' => 'admin.about-us.*'],
-            ['label' => 'Bookings', 'icon' => '▣', 'route' => 'admin.pending', 'params' => ['module' => 'bookings'], 'active' => 'admin.pending'],
+            ['label' => 'Bookings', 'icon' => '▣', 'route' => 'bookings.index', 'active' => 'bookings.*'],
             ['label' => 'Client Feedback', 'icon' => '❝', 'route' => 'admin.client-feedback.index', 'active' => 'admin.client-feedback.*'],
             ['label' => 'Dashboard', 'icon' => '▦', 'route' => 'dashboard', 'active' => 'dashboard'],
             ['label' => 'Documents', 'icon' => '▤', 'route' => 'documents.index', 'active' => 'documents.*'],

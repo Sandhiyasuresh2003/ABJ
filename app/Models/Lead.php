@@ -55,6 +55,16 @@ class Lead extends Model
         return $this->hasMany(SiteVisit::class);
     }
 
+    public function siteVisitTasks(): HasMany
+    {
+        return $this->hasMany(LeadSiteVisitTask::class);
+    }
+
+    public function latestSiteVisitTask(): HasOne
+    {
+        return $this->hasOne(LeadSiteVisitTask::class)->latestOfMany();
+    }
+
     public function bookedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'booked_by');
@@ -62,7 +72,7 @@ class Lead extends Model
 
     public function scopeVisibleTo(Builder $query, User $user): Builder
     {
-        if (in_array($user->role, ['admin', 'owner'], true)) {
+        if (in_array($user->role, ['admin', 'owner', 'team_leader'], true)) {
             return $query;
         }
         if ($user->role !== 'employee') {
