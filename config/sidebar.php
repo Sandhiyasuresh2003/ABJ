@@ -19,6 +19,9 @@ return [
             ['label' => 'Petty Cash', 'icon' => '₹', 'route' => 'petty-cash.index', 'active' => 'petty-cash.*'],
             ['label' => 'Properties', 'icon' => '⌂', 'route' => 'admin.pending', 'params' => ['module' => 'properties'], 'active' => 'admin.pending'],
             ['label' => 'Recovery codes', 'icon' => '♧', 'route' => 'admin.password-recovery-codes.index', 'active' => 'admin.password-recovery-codes.*'],
+            ['section' => 'System Monitoring'],
+            ['label' => 'Application Logs', 'icon' => '◷', 'route' => 'admin.system-logs.index', 'active' => 'admin.system-logs.index'],
+            ['label' => 'Error Logs', 'icon' => '⚠', 'route' => 'admin.system-logs.errors', 'active' => 'admin.system-logs.errors'],
         ],
         'employee' => [
             ['label' => 'Bookings', 'icon' => '▣', 'route' => 'employee.bookings', 'active' => 'employee.bookings'],

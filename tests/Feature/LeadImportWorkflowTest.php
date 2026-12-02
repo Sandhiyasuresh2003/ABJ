@@ -20,6 +20,9 @@ class LeadImportWorkflowTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
         $response = $this->actingAs($admin)->get(route('leads.imports.template'));
         $response->assertDownload('abj-leads-template.xlsx');
+        $response->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        self::assertStringContainsString('attachment', $response->headers->get('Content-Disposition'));
+        self::assertGreaterThan(0, (int) $response->headers->get('Content-Length'));
 
         $path = tempnam(sys_get_temp_dir(), 'lead-template-');
         try {

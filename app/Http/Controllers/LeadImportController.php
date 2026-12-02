@@ -6,7 +6,6 @@ use App\Models\Employee;
 use App\Models\Lead;
 use App\Models\LeadImport;
 use App\Services\Leads\LeadActions;
-use App\Services\Leads\LeadData;
 use App\Services\Leads\LeadImporter;
 use App\Services\Leads\LeadWorkbook;
 use Illuminate\Http\Request;
@@ -42,25 +41,39 @@ class LeadImportController extends Controller
     {
         Gate::authorize('import', Lead::class);
 
-        return response()->streamDownload(function () {
+        $path = tempnam(sys_get_temp_dir(), 'abj-lead-template-');
+        if ($path === false) {
+            throw new \RuntimeException('Unable to create a temporary lead template file.');
+        }
+
+        $book = null;
+        try {
             $book = new Spreadsheet;
-            try {
-                $sheet = $book->getActiveSheet()->setTitle('Leads');
-                $sheet->fromArray(LeadWorkbook::HEADERS, null, 'A1');
-                $sheet->getStyle('A1:D1')->getFont()->setBold(true);
-                $sheet->getStyle('A1:D1')->getFill()->setFillType('solid')->getStartColor()->setARGB('FFDCFCE7');
-                foreach (['A' => 24, 'B' => 16, 'C' => 45, 'D' => 22] as $column => $width) {
-                    $sheet->getColumnDimension($column)->setWidth($width);
-                }
-                $sheet->getStyle('A2:A5001')->getNumberFormat()->setFormatCode('@');
-                $sheet->getStyle('B2:B5001')->getNumberFormat()->setFormatCode('yyyy-mm-dd');
-                $sheet->getStyle('D2:D5001')->getNumberFormat()->setFormatCode('@');
-                $sheet->freezePane('A2');
-                (new Xlsx($book))->setPreCalculateFormulas(false)->save('php://output');
-            } finally {
-                $book->disconnectWorksheets();
+            $sheet = $book->getActiveSheet()->setTitle('Leads');
+            $sheet->fromArray(LeadWorkbook::HEADERS, null, 'A1');
+            $sheet->getStyle('A1:D1')->getFont()->setBold(true);
+            $sheet->getStyle('A1:D1')->getFill()->setFillType('solid')->getStartColor()->setARGB('FFDCFCE7');
+            foreach (['A' => 24, 'B' => 16, 'C' => 45, 'D' => 22] as $column => $width) {
+                $sheet->getColumnDimension($column)->setWidth($width);
             }
-        }, 'abj-leads-template.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+            $sheet->getStyle('A2:A5001')->getNumberFormat()->setFormatCode('@');
+            $sheet->getStyle('B2:B5001')->getNumberFormat()->setFormatCode('yyyy-mm-dd');
+            $sheet->getStyle('D2:D5001')->getNumberFormat()->setFormatCode('@');
+            $sheet->freezePane('A2');
+            (new Xlsx($book))->setPreCalculateFormulas(false)->save($path);
+
+            return response()->download($path, 'abj-leads-template.xlsx', [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            ])->deleteFileAfterSend(true);
+        } catch (\Throwable $exception) {
+            report($exception);
+            if (is_file($path) && ! unlink($path)) {
+                report(new \RuntimeException('Unable to remove a failed lead template file.'));
+            }
+            abort(500, 'The lead template could not be generated. Please try again.');
+        } finally {
+            $book?->disconnectWorksheets();
+        }
     }
 
     private function reportDownload(array $rows, string $sheetTitle, string $filename, string $detailHeader, callable $detail)

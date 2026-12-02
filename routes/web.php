@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\ClientTestimonialController;
 use App\Http\Controllers\Admin\LatestNewsController;
 use App\Http\Controllers\Admin\PasswordRecoveryCodeController;
 use App\Http\Controllers\Admin\ServiceController;
+use App\Http\Controllers\Admin\SystemLogController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\Auth\AccountPasswordSetupController;
 use App\Http\Controllers\Auth\LoginController;
@@ -174,6 +175,16 @@ Route::middleware(['auth', 'admin'])->group(function () {
         Route::post('/statements/{statement}/{action}', [SalaryController::class, 'change'])->whereIn('action', ['finalize', 'revise', 'adjust', 'payment'])->name('change');
         Route::get('/statements/{statement}/export/{format}', [SalaryController::class, 'export'])->whereIn('format', ['xlsx', 'pdf'])->middleware('throttle:10,1')->name('export');
     });
+
+    Route::middleware(['auth', 'system-logs-admin'])
+        ->prefix('admin/system-logs')
+        ->name('admin.system-logs.')
+        ->group(function () {
+            Route::get('/', [SystemLogController::class, 'index'])->name('index');
+            Route::get('/errors', [SystemLogController::class, 'errors'])->name('errors');
+            Route::get('/entries', [SystemLogController::class, 'entries'])->name('entries');
+            Route::get('/entry', [SystemLogController::class, 'entry'])->name('entry');
+        });
     Route::get('/documents', [PropertyDocumentController::class, 'index'])->name('documents.index');
     Route::post('/documents', [PropertyDocumentController::class, 'store'])->middleware('throttle:20,1')->name('documents.store');
     Route::get('/documents/{document}/download', [PropertyDocumentController::class, 'download'])->whereNumber('document')->name('documents.download');

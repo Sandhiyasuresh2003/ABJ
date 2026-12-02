@@ -18,7 +18,11 @@
 </div>
 <div class="px-3 pt-5"><p class="px-3 pb-2 text-[10px] font-bold uppercase tracking-[.2em] text-slate-500">Workspace</p>
 @foreach(config('sidebar.roles.'.auth()->user()->role, []) as $menu)
+@if(isset($menu['section']))
+<p class="px-3 pb-2 pt-5 text-[10px] font-bold uppercase tracking-[.2em] text-slate-500">{{ $menu['section'] }}</p>
+@else
 <a class="nav-item {{ $menu['route'] === 'admin.pending' ? (request()->route('module') === ($menu['params']['module'] ?? null) ? 'active' : '') : (request()->routeIs($menu['active']) ? 'active' : '') }}" href="{{ route($menu['route'], $menu['params'] ?? []) }}">{{ $menu['icon'] }} {{ $menu['label'] }}</a>
+@endif
 @endforeach
 </div>
 <div class="mt-auto p-4"><div class="rounded-xl border border-white/10 bg-white/[.04] p-3 text-xs leading-5 text-slate-400">ABJ Builders · Internal management system</div>
