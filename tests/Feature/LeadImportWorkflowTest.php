@@ -41,6 +41,29 @@ class LeadImportWorkflowTest extends TestCase
         }
     }
 
+    public function test_old_leads_template_has_date_mobile_employee_and_followup_columns(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $response = $this->actingAs($admin)->get(route('leads.imports.template', ['import_type' => 'old']));
+        $response->assertDownload('abj-old-leads-template.xlsx');
+
+        $path = tempnam(sys_get_temp_dir(), 'old-lead-template-');
+        try {
+            file_put_contents($path, $response->streamedContent());
+            $workbook = IOFactory::load($path);
+            try {
+                self::assertSame(
+                    ['Date', 'Mobile Number', 'Employee ID', 'Follow-up Data'],
+                    $workbook->getActiveSheet()->rangeToArray('A1:D1')[0],
+                );
+            } finally {
+                $workbook->disconnectWorksheets();
+            }
+        } finally {
+            unlink($path);
+        }
+    }
+
     public function test_import_validates_and_round_robins_unique_leads_with_downloadable_duplicates_and_errors(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
@@ -83,7 +106,10 @@ class LeadImportWorkflowTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->post(route('leads.imports.store'), ['file' => UploadedFile::fake()->createWithContent('leads.csv', $csv)])
+            ->post(route('leads.imports.store'), [
+                'file' => UploadedFile::fake()->createWithContent('leads.csv', $csv),
+                'import_type' => 'new',
+            ])
             ->assertRedirect();
         $import = LeadImport::query()->firstOrFail();
 
@@ -167,6 +193,7 @@ class LeadImportWorkflowTest extends TestCase
                         $values[] = (string) $cell->getValue();
                     }
                 }
+
                 self::assertContains('9876543212', $values);
                 self::assertContains('9876543213', $values);
                 self::assertContains('The project category field is required.', $values);
@@ -178,5 +205,130 @@ class LeadImportWorkflowTest extends TestCase
         } finally {
             unlink($path);
         }
+    }
+
+    public function test_old_lead_import_preview_and_confirmation_update_the_existing_lead(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $employeeUser = User::factory()->create(['role' => 'employee']);
+        $employee = Employee::query()->create([
+            'employee_code' => 'ABJ-009',
+            'name' => 'Old lead assignee',
+            'email' => $employeeUser->email,
+            'department' => 'Sales',
+            'designation' => 'Sales Executive',
+            'joining_date' => now()->toDateString(),
+            'employment_status' => 'Active',
+        ]);
+        $otherEmployeeUser = User::factory()->create(['role' => 'employee']);
+        $otherEmployee = Employee::query()->create([
+            'employee_code' => 'ABJ-010',
+            'name' => 'Second old lead assignee',
+            'email' => $otherEmployeeUser->email,
+            'department' => 'Sales',
+            'designation' => 'Sales Executive',
+            'joining_date' => now()->toDateString(),
+            'employment_status' => 'Active',
+        ]);
+        $lead = Lead::query()->create([
+            'lead_name' => 'Existing old lead',
+            'mobile_number' => '919876543218',
+            'normalized_mobile' => '919876543218',
+            'location' => 'Coimbatore',
+            'requirement' => '',
+            'project_category' => 'Plots',
+            'status' => 'Active',
+            'created_by' => $admin->id,
+        ]);
+        $rnrLead = Lead::query()->create([
+            'lead_name' => 'Existing RNR lead',
+            'mobile_number' => '9876543216',
+            'normalized_mobile' => '9876543216',
+            'location' => 'Coimbatore',
+            'requirement' => '',
+            'project_category' => 'Plots',
+            'status' => 'Active',
+            'created_by' => $admin->id,
+        ]);
+        $prefixedLead = Lead::query()->create([
+            'lead_name' => 'Existing prefixed mobile lead',
+            'mobile_number' => '919876543215',
+            'normalized_mobile' => '919876543215',
+            'location' => 'Coimbatore',
+            'requirement' => '',
+            'project_category' => 'Plots',
+            'status' => 'Active',
+            'created_by' => $admin->id,
+        ]);
+        $csv = implode("\n", [
+            'Date,Mobile Number,Employee ID,Follow-up Data',
+            now()->subDay()->toDateString().',9.19876543218E+11,ABJ-009,BUZY/1.10 NA PANALA MADAM',
+            now()->subDay()->toDateString().',9876543216,ABJ-009,RNR',
+            now()->subDay()->toDateString().',p:+919876543215,ABJ-009,HINDI CALL',
+            now()->subDay()->toDateString().',9876543214,ABJ-009,Hindi call',
+            now()->subDay()->toDateString().',9876543214,ABJ-010,Wrong enquiry',
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('leads.imports.store'), [
+                'file' => UploadedFile::fake()->createWithContent('old-leads.csv', $csv),
+                'import_type' => 'old',
+            ])->assertRedirect();
+        $import = LeadImport::query()->firstOrFail();
+
+        $this->post(route('leads.imports.preview', $import), [
+            'sheet' => 0,
+            'mapping' => [
+                'lead_date' => 0,
+                'mobile_number' => 1,
+                'employee_id' => 2,
+                'followups' => 3,
+            ],
+        ])->assertRedirect();
+
+        $this->get(route('leads.imports.show', $import))
+            ->assertOk()
+            ->assertSee('BUZY/1.10 NA PANALA MADAM')
+            ->assertSee('ABJ-009')
+            ->assertSee('Confirm import');
+
+        $this->post(route('leads.imports.confirm', $import), ['confirm' => '1'])
+            ->assertRedirect(route('leads.imports.show', $import));
+
+        $this->assertDatabaseHas('leads', [
+            'id' => $lead->id,
+            'assigned_to' => $employee->id,
+        ]);
+        $this->assertDatabaseHas('lead_followups', [
+            'lead_id' => $lead->id,
+            'remarks' => 'BUZY/1.10 NA PANALA MADAM',
+            'outcome' => 'Busy',
+        ]);
+        $this->assertDatabaseHas('lead_followups', [
+            'lead_id' => $rnrLead->id,
+            'remarks' => 'RNR',
+            'outcome' => 'RNR',
+        ]);
+        $this->assertDatabaseHas('lead_followups', [
+            'lead_id' => $prefixedLead->id,
+            'remarks' => 'HINDI CALL',
+            'outcome' => 'Hindi Call',
+        ]);
+
+        $newLead = Lead::query()->where('normalized_mobile', '9876543214')->firstOrFail();
+        self::assertSame($employee->id, $newLead->assigned_to);
+        self::assertSame(1, Lead::query()->where('normalized_mobile', '9876543214')->count());
+        self::assertSame(2, $newLead->followups()->count());
+        self::assertNotSame($employee->id, $otherEmployee->id);
+        $this->assertDatabaseHas('lead_followups', [
+            'lead_id' => $newLead->id,
+            'remarks' => 'Hindi call',
+            'outcome' => 'Hindi Call',
+        ]);
+        $this->assertDatabaseHas('lead_followups', [
+            'lead_id' => $newLead->id,
+            'remarks' => 'Wrong enquiry',
+            'outcome' => 'Wrong Enquiry',
+        ]);
     }
 }

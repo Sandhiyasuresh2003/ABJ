@@ -37,9 +37,12 @@ class LeadImportController extends Controller
         return view('leads.imports.create');
     }
 
-    public function template()
+    public function template(Request $request)
     {
         Gate::authorize('import', Lead::class);
+        $type = $request->validate(['import_type' => ['nullable', Rule::in(['new', 'old'])]])['import_type'] ?? 'new';
+        $headers = $type === 'old' ? LeadWorkbook::OLD_LEAD_HEADERS : LeadWorkbook::HEADERS;
+        $filename = $type === 'old' ? 'abj-old-leads-template.xlsx' : 'abj-leads-template.xlsx';
 
         $path = tempnam(sys_get_temp_dir(), 'abj-lead-template-');
         if ($path === false) {
@@ -50,19 +53,28 @@ class LeadImportController extends Controller
         try {
             $book = new Spreadsheet;
             $sheet = $book->getActiveSheet()->setTitle('Leads');
-            $sheet->fromArray(LeadWorkbook::HEADERS, null, 'A1');
+            $sheet->fromArray($headers, null, 'A1');
             $sheet->getStyle('A1:D1')->getFont()->setBold(true);
             $sheet->getStyle('A1:D1')->getFill()->setFillType('solid')->getStartColor()->setARGB('FFDCFCE7');
-            foreach (['A' => 24, 'B' => 16, 'C' => 45, 'D' => 22] as $column => $width) {
+            $widths = $type === 'old'
+                ? ['A' => 16, 'B' => 24, 'C' => 20, 'D' => 45]
+                : ['A' => 24, 'B' => 16, 'C' => 45, 'D' => 22];
+            foreach ($widths as $column => $width) {
                 $sheet->getColumnDimension($column)->setWidth($width);
             }
-            $sheet->getStyle('A2:A5001')->getNumberFormat()->setFormatCode('@');
-            $sheet->getStyle('B2:B5001')->getNumberFormat()->setFormatCode('yyyy-mm-dd');
-            $sheet->getStyle('D2:D5001')->getNumberFormat()->setFormatCode('@');
+            if ($type === 'old') {
+                $sheet->getStyle('A2:A5001')->getNumberFormat()->setFormatCode('yyyy-mm-dd');
+                $sheet->getStyle('B2:B5001')->getNumberFormat()->setFormatCode('@');
+                $sheet->getStyle('C2:C5001')->getNumberFormat()->setFormatCode('@');
+            } else {
+                $sheet->getStyle('A2:A5001')->getNumberFormat()->setFormatCode('@');
+                $sheet->getStyle('B2:B5001')->getNumberFormat()->setFormatCode('yyyy-mm-dd');
+                $sheet->getStyle('D2:D5001')->getNumberFormat()->setFormatCode('@');
+            }
             $sheet->freezePane('A2');
             (new Xlsx($book))->setPreCalculateFormulas(false)->save($path);
 
-            return response()->download($path, 'abj-leads-template.xlsx', [
+            return response()->download($path, $filename, [
                 'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             ])->deleteFileAfterSend(true);
         } catch (\Throwable $exception) {
@@ -141,7 +153,10 @@ class LeadImportController extends Controller
     public function store(Request $request, LeadWorkbook $workbook)
     {
         Gate::authorize('import', Lead::class);
-        $request->validate(['file' => ['required', 'file', 'max:'.config('leads.max_upload_kb')]]);
+        $request->validate([
+            'file' => ['required', 'file', 'max:'.config('leads.max_upload_kb')],
+            'import_type' => ['required', Rule::in(['new', 'old'])],
+        ]);
         $file = $request->file('file');
         $extension = strtolower($file->getClientOriginalExtension());
         $allowed = $extension === 'xlsx'
@@ -155,7 +170,7 @@ class LeadImportController extends Controller
         abort_unless($path, 500, 'The upload could not be saved. Try again.');
         try {
             $import = DB::transaction(function () use ($request, $file, $path) {
-                $import = LeadImport::create(['uploaded_by' => $request->user()->id, 'original_filename' => mb_substr(basename(str_replace('\\', '/', $file->getClientOriginalName())), 0, 255), 'path' => $path, 'expires_at' => now()->addHours(config('leads.preview_hours'))]);
+                $import = LeadImport::create(['uploaded_by' => $request->user()->id, 'import_type' => $request->input('import_type'), 'original_filename' => mb_substr(basename(str_replace('\\', '/', $file->getClientOriginalName())), 0, 255), 'path' => $path, 'expires_at' => now()->addHours(config('leads.preview_hours'))]);
                 LeadActions::audit($request->user(), 'import_uploaded', null, ['import_id' => $import->id]);
 
                 return $import;
@@ -188,7 +203,11 @@ class LeadImportController extends Controller
             $rows = $import->payload;
             $page = (int) $request->input('page', 1);
             $preview = new LengthAwarePaginator(array_slice($rows, ($page - 1) * 50, 50), count($rows), 50, $page, ['path' => $request->url()]);
-            $employeeLabels = Employee::whereIn('id', collect($preview->items())->pluck('data.assigned_to')->filter()->unique())
+            $employeeIds = collect($preview->items())
+                ->map(fn (array $row) => $row['data']['assigned_to'] ?? $row['data']['employee_id'] ?? null)
+                ->filter()
+                ->unique();
+            $employeeLabels = Employee::whereIn('id', $employeeIds)
                 ->get()->mapWithKeys(fn ($employee) => [$employee->id => $employee->employee_code.' — '.$employee->name]);
 
             return view('leads.imports.preview', compact('import', 'preview', 'employeeLabels'));
@@ -208,10 +227,7 @@ class LeadImportController extends Controller
     public function preview(Request $request, LeadImport $import, LeadWorkbook $workbook, LeadImporter $importer)
     {
         $this->authorizeImport($request, $import);
-        $request->validate([
-            'sheet' => ['required', 'integer', 'between:0,19'],
-            'mapping' => ['required', 'array:mobile_number,lead_date,requirement,project_category'],
-        ]);
+        $request->validate(['sheet' => ['required', 'integer', 'between:0,19']]);
 
         DB::transaction(function () use ($request, $import, $workbook, $importer) {
             $locked = LeadImport::whereKey($import->id)->lockForUpdate()->firstOrFail();
@@ -220,14 +236,20 @@ class LeadImportController extends Controller
             $rows = $workbook->rows($path, pathinfo($path, PATHINFO_EXTENSION), (int) $request->input('sheet'));
             $columns = array_keys(array_filter($rows[0] ?? [], fn ($header) => trim($header) !== ''));
             $mapping = $request->input('mapping', []);
-            foreach (['mobile_number', 'lead_date', 'requirement', 'project_category'] as $field) {
-                if (in_array($field, ['mobile_number', 'lead_date', 'project_category'], true)) {
+            if ($locked->import_type === 'old') {
+                foreach (['mobile_number', 'lead_date', 'employee_id', 'followups'] as $field) {
                     $request->validate(['mapping.'.$field => ['required', 'integer', Rule::in($columns)]]);
-                } else {
-                    $request->validate(['mapping.'.$field => ['nullable', 'integer', Rule::in($columns)]]);
+                }
+            } else {
+                foreach (['mobile_number', 'lead_date', 'requirement', 'project_category'] as $field) {
+                    if (in_array($field, ['mobile_number', 'lead_date', 'project_category'], true)) {
+                        $request->validate(['mapping.'.$field => ['required', 'integer', Rule::in($columns)]]);
+                    } else {
+                        $request->validate(['mapping.'.$field => ['nullable', 'integer', Rule::in($columns)]]);
+                    }
                 }
             }
-            $payload = $importer->preview($request->user(), $rows, $request->input('mapping'), []);
+            $payload = $importer->preview($request->user(), $rows, $mapping, [], $locked->import_type);
             $locked->update(['status' => 'preview', 'total_rows' => count($payload), 'duplicate_rows' => count(array_filter($payload, fn ($row) => $row['state'] === 'duplicate')), 'failed_rows' => count(array_filter($payload, fn ($row) => $row['state'] === 'invalid')), 'payload' => $payload]);
             LeadActions::audit($request->user(), 'import_previewed', null, ['import_id' => $locked->id]);
         });

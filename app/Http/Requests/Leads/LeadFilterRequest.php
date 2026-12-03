@@ -2,10 +2,8 @@
 
 namespace App\Http\Requests\Leads;
 
-use App\Models\Employee;
 use App\Models\Lead;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class LeadFilterRequest extends FormRequest
 {
@@ -18,13 +16,9 @@ class LeadFilterRequest extends FormRequest
     {
         return [
             'mobile' => ['nullable', 'string', 'max:25', 'regex:/^(?=.*[0-9])[0-9+().\s-]+$/'],
-            'assigned_to' => ['nullable', 'integer', Rule::exists('employees', 'id'), function ($attribute, $value, $fail) {
-                if ($this->user()->role === 'employee' && ! Employee::whereKey($value)->where('email', $this->user()->email)->where('employment_status', 'Active')->exists()) {
-                    $fail('You may only filter your own leads.');
-                }
-            }],
-            'project_category' => ['nullable', 'string', 'max:100'],
-            'text' => ['nullable', 'string', 'max:1000'],
+            'status' => ['nullable', 'string', 'in:Wanted,Unwanted'],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'tab' => ['nullable', 'string', 'in:all,followups,fresh'],
             'page' => ['nullable', 'integer', 'min:1', 'max:1000000'],
         ];
     }

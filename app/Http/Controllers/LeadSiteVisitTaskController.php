@@ -6,6 +6,7 @@ use App\Models\Employee;
 use App\Models\Lead;
 use App\Models\LeadSiteVisitTask;
 use App\Services\Leads\LeadActions;
+use App\Services\Leads\LeadData;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -14,6 +15,70 @@ use Illuminate\Validation\ValidationException;
 
 class LeadSiteVisitTaskController extends Controller
 {
+    public function create(Request $request)
+    {
+        abort_unless(in_array($request->user()->role, ['employee', 'owner', 'admin', 'team_leader'], true), 403);
+
+        return view('leads.site-visits.create');
+    }
+
+    public function storeByMobile(Request $request)
+    {
+        abort_unless($request->user()->role === 'employee', 403);
+        $data = $request->validate([
+            'mobile_number' => ['required', 'string', 'max:25'],
+            'visit_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'details' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $normalizedMobile = LeadData::normalizePhone($data['mobile_number']);
+        $employee = Employee::query()
+            ->where('email', $request->user()->email)
+            ->where('employment_status', 'Active')
+            ->firstOrFail();
+        $lead = Lead::query()
+            ->where('normalized_mobile', $normalizedMobile)
+            ->where('assigned_to', $employee->id)
+            ->first();
+
+        throw_if(! $lead, ValidationException::withMessages([
+            'mobile_number' => 'No lead assigned to you was found with this mobile number.',
+        ]));
+
+        $teamLeader = \App\Models\User::query()
+            ->where('role', 'team_leader')
+            ->whereIn('email', Employee::query()->where('employment_status', 'Active')->select('email'))
+            ->orderBy('name')
+            ->first();
+
+        throw_if(! $teamLeader, ValidationException::withMessages([
+            'mobile_number' => 'No active Team Leader is available.',
+        ]));
+
+        if ($lead->siteVisitTasks()->where('status', 'assigned')->exists()) {
+            throw ValidationException::withMessages([
+                'mobile_number' => 'This lead already has an active site visit.',
+            ]);
+        }
+
+        DB::transaction(function () use ($request, $lead, $employee, $teamLeader, $data) {
+            $task = $lead->siteVisitTasks()->create([
+                'employee_id' => $employee->id,
+                'assigned_to' => $teamLeader->id,
+                'visit_date' => $data['visit_date'],
+                'details' => $data['details'] ?? null,
+                'requested_by' => $request->user()->id,
+            ]);
+            LeadActions::audit($request->user(), 'site_visit_requested', $lead, [
+                'task_id' => $task->id,
+                'employee_id' => $employee->id,
+                'team_leader_id' => $teamLeader->id,
+                'visit_date' => $task->visit_date->toDateString(),
+            ]);
+        }, 3);
+
+        return redirect()->route('leads.completed-site-visits')->with('success', 'Site visit sent to the Team Leader.');
+    }
     public function store(Request $request, Lead $lead)
     {
         Gate::authorize('requestSiteVisitTask', $lead);

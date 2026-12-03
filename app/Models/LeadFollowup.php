@@ -7,7 +7,22 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class LeadFollowup extends Model
 {
-    public const OUTCOMES = ['RNR', 'WhatsApp Details Shared', 'Another Call', 'Not Interested', 'Wrong Enquiry', 'Others'];
+    public const OUTCOMES = [
+        'RNR',
+        'WhatsApp Details Shared',
+        'Wrong Enquiry',
+        'Not Interested',
+        'Hindi Call',
+        'Incoming Service',
+        'Call Cut',
+        'Switch Off',
+        'Busy',
+        'Another Call',
+        'Other Language',
+        'Others',
+    ];
+
+    public const NEXT_FOLLOWUP_OUTCOMES = ['RNR', 'Busy', 'Another Call'];
 
     protected $fillable = ['lead_id', 'outcome', 'remarks', 'followup_at', 'next_followup_at', 'created_by'];
 

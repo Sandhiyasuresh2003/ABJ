@@ -52,7 +52,13 @@ class LeadPolicy
 
     public function update(User $user, Lead $lead): bool
     {
-        return $this->view($user, $lead) && $this->permitted($user, 'edit');
+        return $this->view($user, $lead)
+            && ($this->permitted($user, 'edit') || ($user->role === 'owner' && $this->permitted($user, 'edit_contact')));
+    }
+
+    public function bulkDelete(User $user): bool
+    {
+        return $user->role === 'owner';
     }
 
     public function assign(User $user, Lead $lead): bool

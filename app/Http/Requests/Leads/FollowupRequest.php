@@ -17,9 +17,16 @@ class FollowupRequest extends FormRequest
     {
         return [
             'outcome' => ['required', Rule::in(LeadFollowup::OUTCOMES)],
-            'remarks' => ['nullable', 'required_if:outcome,Others', 'string', 'max:3000'],
+            'remarks' => ['nullable', 'string', 'max:3000'],
             'followup_at' => ['required', 'date', 'before_or_equal:now', 'after_or_equal:'.$this->route('lead')->created_at->toDateTimeString()],
-            'next_followup_at' => ['nullable', 'required_if:outcome,Another Call', 'date', 'after:followup_at', 'after:now'],
+            'next_followup_at' => [
+                'nullable',
+                Rule::requiredIf(fn () => in_array($this->input('outcome'), LeadFollowup::NEXT_FOLLOWUP_OUTCOMES, true)),
+                'prohibited_unless:outcome,RNR,Busy,Another Call',
+                'date',
+                'after:followup_at',
+                'after:now',
+            ],
             'created_by' => 'prohibited', 'lead_id' => 'prohibited',
         ];
     }

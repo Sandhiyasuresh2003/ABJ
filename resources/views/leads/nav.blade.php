@@ -3,7 +3,9 @@
     $activeTab = match (true) {
         $currentRoute === 'leads.dashboard' => 'dashboard',
         $currentRoute === 'leads.tl-updates' => 'tl-updates',
-        $currentRoute === 'leads.completed-site-visits' => 'site-visits',
+        $currentRoute === 'leads.completed-site-visits' || $currentRoute === 'leads.site-visits.create' => 'site-visits',
+        $currentRoute === 'leads.index' && request('tab') === 'followups' => 'followups',
+        $currentRoute === 'leads.index' && request('tab') === 'fresh' => 'fresh',
         $currentRoute === 'leads.index' || $currentRoute === 'leads.show' || $currentRoute === 'leads.edit' || $currentRoute === 'leads.assignment' || $currentRoute === 'leads.followup' => 'all',
         $currentRoute === 'leads.create' || $currentRoute === 'leads.store' || $currentRoute === 'leads.update' => 'new',
         $currentRoute === 'leads.imports.create' || $currentRoute === 'leads.imports.show' || $currentRoute === 'leads.imports.preview' => 'imports',
@@ -12,9 +14,10 @@
 @endphp
 
 <nav class="flex flex-wrap gap-2" aria-label="Lead management">
-    <a class="btn {{ $activeTab === 'dashboard' ? 'btn-primary' : 'btn-light' }}" href="{{ route('leads.dashboard') }}">Leads dashboard</a>
     <a class="btn {{ $activeTab === 'all' ? 'btn-primary' : 'btn-light' }}" href="{{ route('leads.index') }}">{{ auth()->user()->role === 'employee' ? 'My assigned leads' : 'All leads' }}</a>
-    <a class="btn {{ $activeTab === 'site-visits' ? 'btn-primary' : 'btn-light' }}" href="{{ route('leads.completed-site-visits') }}">Completed site visits</a>
+    <a class="btn {{ $activeTab === 'followups' ? 'btn-primary' : 'btn-light' }}" href="{{ route('leads.index', ['tab' => 'followups']) }}">Wanted follow-ups</a>
+    <a class="btn {{ $activeTab === 'fresh' ? 'btn-primary' : 'btn-light' }}" href="{{ route('leads.index', ['tab' => 'fresh']) }}">Fresh leads</a>
+    <a class="btn {{ $activeTab === 'site-visits' ? 'btn-primary' : 'btn-light' }}" href="{{ route('leads.completed-site-visits') }}">Site visits</a>
     @if(auth()->user()->role === 'employee')<a class="btn {{ $activeTab === 'tl-updates' ? 'btn-primary' : 'btn-light' }}" href="{{ route('leads.tl-updates') }}">TL updates</a>@endif
     @can('create', App\Models\Lead::class)<a class="btn {{ $activeTab === 'new' ? 'btn-primary' : 'btn-light' }}" href="{{ route('leads.create') }}">New lead</a>@endcan
     @can('import', App\Models\Lead::class)<a class="btn {{ $activeTab === 'imports' ? 'btn-primary' : 'btn-light' }}" href="{{ route('leads.imports.create') }}">Import leads</a>@endcan

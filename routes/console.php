@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Storage;
 use App\Models\LeadImport;
+use App\Services\Leads\DailyLeadBackup;
 
 Artisan::command('leads:prune-imports', function () {
     $count = 0;
@@ -28,7 +29,15 @@ Artisan::command('leads:prune-imports', function () {
 })->purpose('Remove expired private lead uploads and preview data');
 
 Schedule::command('leads:prune-imports')->hourly()->withoutOverlapping();
-Schedule::command('leads:email-daily-report')->dailyAt('00:00')->timezone('Asia/Kolkata')->withoutOverlapping();
+
+Artisan::command('leads:backup-daily {date?}', function (DailyLeadBackup $backup) {
+    $date = $this->argument('date') ?? now('Asia/Kolkata')->subDay()->toDateString();
+    $result = $backup->createForDate($date);
+    $this->info("Saved private lead backup for {$result['date']} ({$result['lead_count']} leads).");
+})->purpose('Save a date-wise private backup of leads and their follow-ups');
+
+// Keep daily lead data private for admin download instead of emailing full lead records.
+Schedule::command('leads:backup-daily')->dailyAt('00:00')->timezone('Asia/Kolkata')->withoutOverlapping();
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

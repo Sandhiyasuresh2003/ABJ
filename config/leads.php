@@ -11,7 +11,7 @@ return [
     'permissions' => [
         'admin' => ['create', 'import', 'assign', 'status', 'edit', 'followup', 'site_visit', 'book', 'mobile', 'export', 'history'],
         'team_leader' => ['status', 'edit', 'site_visit_task', 'mobile', 'book'],
-        'owner' => ['site_visit', 'book', 'mobile', 'import', 'export', 'history'],
-        'employee' => ['edit', 'followup', 'site_visit_task_request', 'mobile'],
+        'owner' => ['site_visit', 'book', 'mobile', 'import', 'export', 'history', 'edit_contact'],
+        'employee' => ['create', 'edit', 'followup', 'site_visit_task_request', 'mobile', 'export', 'status'],
     ],
 ];

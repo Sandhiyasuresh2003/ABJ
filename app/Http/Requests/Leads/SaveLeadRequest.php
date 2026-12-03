@@ -26,8 +26,22 @@ class SaveLeadRequest extends FormRequest
         if ($this->route('lead') && $this->user()->role === 'employee') {
             return [
                 'location' => LeadData::rules()['location'], 'requirement' => LeadData::rules()['requirement'], 'project_category' => LeadData::rules()['project_category'],
-                'lead_name' => 'prohibited', 'mobile_number' => 'prohibited', 'assigned_to' => 'prohibited',
+                'lead_name' => ['nullable', 'string', 'max:150'], 'mobile_number' => 'prohibited', 'assigned_to' => 'prohibited',
                 'normalized_mobile' => 'prohibited', 'status' => 'prohibited', 'created_by' => 'prohibited', 'source_data' => 'prohibited',
+            ];
+        }
+        if ($this->route('lead') && $this->user()->role === 'owner') {
+            return [
+                'lead_name' => ['nullable', 'string', 'max:150'],
+                'mobile_number' => ['required', 'string', 'max:25', Rule::unique('leads', 'normalized_mobile')->ignore($this->route('lead')->id)],
+                'location' => 'prohibited',
+                'requirement' => 'prohibited',
+                'project_category' => 'prohibited',
+                'assigned_to' => 'prohibited',
+                'normalized_mobile' => 'prohibited',
+                'status' => 'prohibited',
+                'created_by' => 'prohibited',
+                'source_data' => 'prohibited',
             ];
         }
         $rules = LeadData::rules();

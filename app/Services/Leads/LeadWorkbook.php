@@ -13,6 +13,7 @@ use ZipArchive;
 class LeadWorkbook
 {
     public const HEADERS = ['Mobile Number', 'Date', 'Requirement', 'Project Category'];
+    public const OLD_LEAD_HEADERS = ['Date', 'Mobile Number', 'Employee ID', 'Follow-up Data'];
 
     private function invalid(string $message): never
     {
@@ -158,6 +159,8 @@ class LeadWorkbook
             'lead_date' => ['date', 'lead date'],
             'requirement' => ['requirement', 'requirements'],
             'project_category' => ['project category', 'project type', 'category'],
+            'employee_id' => ['employee id', 'employee code', 'employee', 'assigned employee'],
+            'followups' => ['followups', 'follow-ups', 'followup data', 'follow-up data', 'client actions'],
         ];
         $suggestions = [];
         foreach ($aliases as $field => $names) {

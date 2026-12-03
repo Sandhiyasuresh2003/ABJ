@@ -3,7 +3,10 @@
 namespace App\Services\Leads;
 
 use App\Models\Lead;
+use App\Models\LeadAssignment;
 use App\Models\LeadImport;
+use App\Models\LeadFollowup;
+use App\Models\Employee;
 use App\Models\User;
 use App\Policies\LeadPolicy;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -53,9 +56,113 @@ class LeadImporter
         return null;
     }
 
-    public function preview(User $user, array $rows, array $mapping, array $defaults): array
+    private function importedFollowup(string $value): array
+    {
+        $normalized = strtolower(trim($value));
+        $normalized = preg_replace('/[^a-z]+/u', ' ', $normalized);
+        $normalized = trim($normalized);
+
+        $outcome = match (true) {
+            preg_match('/\brnr\b/', $normalized) === 1 => 'RNR',
+            str_contains($normalized, 'whatsapp') => 'WhatsApp Details Shared',
+            str_contains($normalized, 'wrong enquiry'), str_contains($normalized, 'wrong enq'), str_contains($normalized, 'woung enq') => 'Wrong Enquiry',
+            str_contains($normalized, 'not interested'), str_contains($normalized, 'not intersted') => 'Not Interested',
+            str_contains($normalized, 'hindi') => 'Hindi Call',
+            str_contains($normalized, 'incoming service') => 'Incoming Service',
+            str_contains($normalized, 'call cut') => 'Call Cut',
+            str_contains($normalized, 'switch off') => 'Switch Off',
+            str_contains($normalized, 'busy'), str_contains($normalized, 'buzy') => 'Busy',
+            str_contains($normalized, 'another call') => 'Another Call',
+            str_contains($normalized, 'other language') => 'Other Language',
+            default => 'Others',
+        };
+        return [
+            'outcome' => $outcome,
+            'remarks' => $value !== '' ? $value : null,
+        ];
+    }
+
+    private function normalizeImportedMobile(string $value): string
+    {
+        $value = trim($value);
+        $value = preg_replace('/^p\s*:\s*/i', '', $value);
+        if (preg_match('/^\+?\d+(?:\.\d+)?[eE][+-]?\d+$/', $value)) {
+            $value = sprintf('%.0f', (float) $value);
+        }
+
+        return LeadData::normalizePhone($value);
+    }
+
+    private function findExistingLeadByMobile(string $mobile): ?Lead
+    {
+        $candidates = [$mobile];
+        $countryCode = (string) config('leads.country_code');
+        if (strlen($mobile) === 10) {
+            $candidates[] = $countryCode.$mobile;
+            $candidates[] = '0'.$mobile;
+        } elseif ($countryCode !== '' && str_starts_with($mobile, $countryCode)) {
+            $candidates[] = substr($mobile, strlen($countryCode));
+        }
+
+        return Lead::whereIn('normalized_mobile', array_unique($candidates))->first();
+    }
+
+    public function preview(User $user, array $rows, array $mapping, array $defaults, string $importType = 'new'): array
     {
         $headers = array_shift($rows) ?? [];
+        if ($importType === 'old') {
+            $result = [];
+            foreach ($rows as $index => $values) {
+                if (! array_filter($values, fn ($value) => trim((string) $value) !== '')) {
+                    continue;
+                }
+                $mobile = trim((string) ($values[(int) ($mapping['mobile_number'] ?? -1)] ?? ''));
+                $date = trim((string) ($values[(int) ($mapping['lead_date'] ?? -1)] ?? ''));
+                $employeeCode = trim((string) ($values[(int) ($mapping['employee_id'] ?? -1)] ?? ''));
+                $followupText = trim((string) ($values[(int) ($mapping['followups'] ?? -1)] ?? ''));
+                $normalizedMobile = $this->normalizeImportedMobile($mobile);
+                $lead = $normalizedMobile !== '' ? $this->findExistingLeadByMobile($normalizedMobile) : null;
+                $employee = Employee::where('employee_code', $employeeCode)->where('employment_status', 'Active')->first();
+                $followup = $this->importedFollowup($followupText);
+                $errors = [];
+                if ($normalizedMobile === '' || ! preg_match('/^\d{5,25}$/', $normalizedMobile)) {
+                    $errors[] = 'A valid mobile number is required.';
+                }
+                if (! $employee) {
+                    $errors[] = 'Active employee ID was not found.';
+                }
+                $normalizedDate = $this->normalizeLeadDate($date);
+                if (! $normalizedDate) {
+                    $errors[] = 'The lead date is invalid.';
+                }
+                $source = [];
+                foreach ($values as $column => $value) {
+                    $label = ($headers[$column] ?? '') ?: 'Column '.($column + 1);
+                    $source[$label] = mb_substr((string) $value, 0, 3000);
+                }
+                $result[] = [
+                    'row' => $index + 2,
+                    'state' => $errors ? 'invalid' : 'valid',
+                    'errors' => $errors,
+                    'source' => $source,
+                    'data' => [
+                        'lead_id' => $lead?->id,
+                        'mobile_number' => $normalizedMobile,
+                        'will_create_lead' => ! $lead,
+                        'employee_id' => $employee?->id,
+                        'lead_date' => $normalizedDate,
+                        'followup_text' => $followupText,
+                        'followup_outcome' => $followup['outcome'],
+                        'followup_remarks' => $followup['remarks'],
+                        'source_data' => $source,
+                    ],
+                ];
+            }
+            if (! $result) {
+                throw ValidationException::withMessages(['file' => 'No old lead rows were found below the header row.']);
+            }
+            return $result;
+        }
         if (! (new LeadPolicy)->permitted($user, 'assign')) {
             throw ValidationException::withMessages(['file' => 'You do not have permission to assign leads during import.']);
         }
@@ -145,6 +252,65 @@ class LeadImporter
             $errorRows = [];
             $duplicateRows = [];
             foreach ($rows as $row) {
+                if ($locked->import_type === 'old') {
+                    if ($row['state'] !== 'valid') {
+                        $failed++;
+                        $errorRows[] = $row;
+                        continue;
+                    }
+                    $employee = Employee::query()
+                        ->whereKey($row['data']['employee_id'])
+                        ->where('employment_status', 'Active')
+                        ->lockForUpdate()
+                        ->first();
+                    if (! $employee) {
+                        $failed++;
+                        $row['state'] = 'invalid';
+                        $row['errors'][] = 'The assigned employee is no longer active.';
+                        $errorRows[] = $row;
+                        continue;
+                    }
+
+                    $lead = $row['data']['lead_id']
+                        ? Lead::whereKey($row['data']['lead_id'])->lockForUpdate()->first()
+                        : null;
+                    $lead ??= $this->findExistingLeadByMobile($row['data']['mobile_number']);
+                    if (! $lead) {
+                        $lead = (new LeadActions)->create($user, [
+                            'lead_name' => 'Imported lead',
+                            'mobile_number' => $row['data']['mobile_number'],
+                            'normalized_mobile' => $row['data']['mobile_number'],
+                            'location' => 'Not specified',
+                            'requirement' => 'Imported old lead',
+                            'project_category' => 'Not specified',
+                            'assigned_to' => $employee->id,
+                            'lead_date' => $row['data']['lead_date'],
+                            'source_data' => $row['data']['source_data'],
+                        ]);
+                    } elseif (! $lead->assigned_to) {
+                        $lead->update(['assigned_to' => $employee->id]);
+                        LeadAssignment::create([
+                            'lead_id' => $lead->id,
+                            'new_employee_id' => $employee->id,
+                            'assigned_by' => $user->id,
+                            'reason' => 'Old lead import assignment',
+                        ]);
+                        LeadActions::audit($user, 'assigned', $lead, [
+                            'employee_id' => $employee->id,
+                            'changes' => ['assigned_to' => ['from' => 'Unassigned', 'to' => $employee->name]],
+                        ]);
+                    }
+                    if (trim((string) $row['data']['followup_text']) !== '') {
+                        $lead->followups()->create([
+                            'outcome' => $row['data']['followup_outcome'],
+                            'remarks' => $row['data']['followup_remarks'],
+                            'followup_at' => $row['data']['lead_date'].' 12:00:00',
+                            'created_by' => $user->id,
+                        ]);
+                    }
+                    $imported++;
+                    continue;
+                }
                 if ($row['state'] === 'invalid') {
                     $failed++;
                     $errorRows[] = $row;

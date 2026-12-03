@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class LeadImport extends Model
 {
-    protected $fillable = ['uploaded_by', 'original_filename', 'path', 'status', 'total_rows', 'imported_rows', 'duplicate_rows', 'failed_rows', 'payload', 'expires_at'];
+    protected $fillable = ['uploaded_by', 'import_type', 'original_filename', 'path', 'status', 'total_rows', 'imported_rows', 'duplicate_rows', 'failed_rows', 'payload', 'expires_at'];
 
     protected $hidden = ['path', 'payload'];
 

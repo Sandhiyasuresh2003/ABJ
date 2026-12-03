@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AboutUsPageController;
 use App\Http\Controllers\Admin\BannerImageController;
 use App\Http\Controllers\Admin\ClientTestimonialController;
 use App\Http\Controllers\Admin\LatestNewsController;
+use App\Http\Controllers\Admin\LeadBackupController;
 use App\Http\Controllers\Admin\PasswordRecoveryCodeController;
 use App\Http\Controllers\Admin\ServiceController;
 use App\Http\Controllers\Admin\SystemLogController;
@@ -39,7 +40,10 @@ Route::middleware(['auth', LeadSecurityHeaders::class])->prefix('leads')->name('
     Route::get('/dashboard', [LeadController::class, 'dashboard'])->name('dashboard');
     Route::get('/tl-updates', [LeadController::class, 'tlUpdates'])->name('tl-updates');
     Route::get('/completed-site-visits', [LeadController::class, 'completedSiteVisits'])->name('completed-site-visits');
+    Route::get('/site-visits/create', [LeadSiteVisitTaskController::class, 'create'])->name('site-visits.create');
+    Route::post('/site-visits', [LeadSiteVisitTaskController::class, 'storeByMobile'])->middleware('throttle:30,1')->name('site-visits.task-store');
     Route::get('/', [LeadController::class, 'index'])->name('index');
+    Route::delete('/bulk', [LeadController::class, 'bulkDestroy'])->name('bulk-destroy');
     Route::get('/create', [LeadController::class, 'create'])->name('create');
     Route::post('/', [LeadController::class, 'store'])->middleware('throttle:30,1')->name('store');
     Route::get('/export', [LeadController::class, 'export'])->middleware('throttle:6,1')->name('export');
@@ -65,6 +69,7 @@ Route::middleware(['auth', LeadSecurityHeaders::class])->prefix('leads')->name('
     Route::post('/{lead}/book', [LeadActivityController::class, 'book'])->whereNumber('lead')->name('book');
     Route::get('/{lead}/followups/create', [LeadController::class, 'followup'])->whereNumber('lead')->name('followup');
     Route::post('/{lead}/followups', [LeadController::class, 'storeFollowup'])->whereNumber('lead')->middleware('throttle:30,1')->name('followups.store');
+    Route::patch('/{lead}/next-followup', [LeadController::class, 'quickFollowup'])->whereNumber('lead')->middleware('throttle:30,1')->name('next-followup.store');
 });
 
 Route::redirect('/agropro', '/login')->name('agropro.home');
@@ -145,6 +150,9 @@ Route::middleware(['auth', 'employee'])->prefix('employee')->name('employee.')->
 });
 
 Route::middleware(['auth', 'admin'])->group(function () {
+    Route::get('/admin/lead-backups', [LeadBackupController::class, 'index'])->name('admin.lead-backups.index');
+    Route::post('/admin/lead-backups', [LeadBackupController::class, 'store'])->name('admin.lead-backups.store');
+    Route::get('/admin/lead-backups/{date}/download', [LeadBackupController::class, 'download'])->where('date', '\d{4}-\d{2}-\d{2}')->name('admin.lead-backups.download');
     Route::get('/admin/about-us', [AboutUsPageController::class, 'edit'])->name('admin.about-us.edit');
     Route::put('/admin/about-us', [AboutUsPageController::class, 'update'])->name('admin.about-us.update');
     Route::get('/admin/banners', [BannerImageController::class, 'index'])->name('admin.banners.index');

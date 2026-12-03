@@ -7,7 +7,9 @@ use App\Http\Requests\Leads\LeadFilterRequest;
 use App\Http\Requests\Leads\SaveLeadRequest;
 use App\Models\Employee;
 use App\Models\Lead;
+use App\Models\LeadAssignment;
 use App\Models\LeadAudit;
+use App\Models\LeadFollowup;
 use App\Models\LeadSiteVisitTask;
 use App\Models\SiteVisit;
 use App\Models\User;
@@ -88,8 +90,48 @@ class LeadController extends Controller
         return view('leads.index', [
             'leads' => $query->build($request->user(), $filters)->paginate(10)->withQueryString(),
             'filters' => $filters,
-            'employees' => Employee::query()->when($request->user()->role === 'employee', fn ($q) => $q->where('email', $request->user()->email)->where('employment_status', 'Active'))->orderBy('name')->get(),
+            'nextFollowups' => $query->build($request->user(), $filters)
+                ->whereHas('followups', fn (Builder $followup) => $followup->whereNotNull('next_followup_at'))
+                ->with(['employee', 'lastFollowup'])
+                ->get()
+                ->filter(fn (Lead $lead) => $lead->lastFollowup?->next_followup_at)
+                ->sortBy(fn (Lead $lead) => $lead->lastFollowup->next_followup_at)
+                ->take(100)
+                ->values(),
         ]);
+    }
+
+    public function bulkDestroy(Request $request)
+    {
+        Gate::authorize('bulkDelete', Lead::class);
+        $data = $request->validate([
+            'lead_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'lead_ids.*' => ['required', 'integer', 'distinct', 'exists:leads,id'],
+        ]);
+        $leadIds = array_map('intval', $data['lead_ids']);
+
+        DB::transaction(function () use ($leadIds, $request) {
+            $leads = Lead::query()
+                ->whereIn('id', $leadIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+            if ($leads->count() !== count($leadIds)) {
+                throw ValidationException::withMessages(['lead_ids' => 'One or more selected leads no longer exist.']);
+            }
+
+            LeadFollowup::query()->whereIn('lead_id', $leadIds)->delete();
+            LeadAssignment::query()->whereIn('lead_id', $leadIds)->delete();
+            SiteVisit::query()->whereIn('lead_id', $leadIds)->delete();
+            LeadSiteVisitTask::query()->whereIn('lead_id', $leadIds)->delete();
+            LeadAudit::query()->whereIn('lead_id', $leadIds)->delete();
+            Lead::query()->whereIn('id', $leadIds)->delete();
+
+            LeadActions::audit($request->user(), 'bulk_deleted', null, ['lead_ids' => $leadIds]);
+        }, 3);
+
+        return redirect()->route('leads.index')
+            ->with('success', count($leadIds).' leads and their related history were permanently deleted.');
     }
 
     public function completedSiteVisits(Request $request)
@@ -124,11 +166,26 @@ class LeadController extends Controller
             ->latest('id')
             ->paginate(20, ['*'], 'manual_page');
 
+        $assignedTasks = LeadSiteVisitTask::query()
+            ->with(['lead.employee', 'employee', 'teamLeader', 'requester'])
+            ->where('status', 'assigned')
+            ->when($request->user()->role === 'employee', function (Builder $query) use ($request) {
+                $employeeIds = Employee::query()
+                    ->where('email', $request->user()->email)
+                    ->where('employment_status', 'Active')
+                    ->select('id');
+                $query->whereIn('employee_id', $employeeIds);
+            })
+            ->when($request->user()->role === 'team_leader', fn (Builder $query) => $query->where('assigned_to', $request->user()->id))
+            ->orderBy('visit_date')
+            ->paginate(20, ['*'], 'assigned_page');
+
         LeadActions::audit($request->user(), 'completed_site_visits_viewed');
 
         return view('leads.completed-site-visits', [
             'tasks' => $tasks,
             'manualVisits' => $manualVisits,
+            'assignedTasks' => $assignedTasks,
         ]);
     }
 
@@ -160,8 +217,22 @@ class LeadController extends Controller
 
     public function store(SaveLeadRequest $request, LeadActions $actions)
     {
+        $data = $request->safe()->only(array_keys(LeadData::rules()));
+        if ($request->user()->role === 'employee') {
+            $employee = Employee::query()
+                ->where('email', $request->user()->email)
+                ->where('employment_status', 'Active')
+                ->first();
+            if (! $employee) {
+                throw ValidationException::withMessages([
+                    'employee' => 'An active employee profile is required to create a lead.',
+                ]);
+            }
+            $data['assigned_to'] = $employee->id;
+        }
+
         try {
-            $lead = $actions->create($request->user(), $request->safe()->only(array_keys(LeadData::rules())));
+            $lead = $actions->create($request->user(), $data);
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['mobile_number' => 'This mobile number already belongs to a lead.']);
         }
@@ -229,7 +300,7 @@ class LeadController extends Controller
             DB::transaction(function () use ($request, $lead) {
                 $locked = Lead::whereKey($lead->id)->lockForUpdate()->firstOrFail();
                 Gate::authorize('update', $locked);
-                $data = $request->safe()->only($request->user()->role === 'employee' ? ['location', 'requirement', 'project_category'] : array_keys(LeadData::rules()));
+                $data = $request->safe()->only($request->user()->role === 'employee' ? ['lead_name', 'location', 'requirement', 'project_category'] : array_keys(LeadData::rules()));
                 if (isset($data['mobile_number'])) {
                     $data['normalized_mobile'] = $data['mobile_number'];
                 }
@@ -309,6 +380,40 @@ class LeadController extends Controller
         return view('leads.followup', compact('lead'));
     }
 
+    public function quickFollowup(Request $request, Lead $lead)
+    {
+        Gate::authorize('followup', $lead);
+        $data = $request->validate([
+            'outcome' => ['required', Rule::in(LeadFollowup::OUTCOMES)],
+            'remarks' => ['nullable', 'string', 'max:3000'],
+            'next_followup_at' => [
+                'nullable',
+                Rule::requiredIf(fn () => in_array($request->input('outcome'), LeadFollowup::NEXT_FOLLOWUP_OUTCOMES, true)),
+                'prohibited_unless:outcome,RNR,Busy,Another Call',
+                'date',
+                'after:now',
+            ],
+        ]);
+
+        DB::transaction(function () use ($request, $lead, $data) {
+            $locked = Lead::whereKey($lead->id)->lockForUpdate()->firstOrFail();
+            Gate::authorize('followup', $locked);
+            $followup = $locked->followups()->create([
+                'outcome' => $data['outcome'],
+                'remarks' => $data['remarks'] ?? null,
+                'followup_at' => now(),
+                'next_followup_at' => $data['next_followup_at'] ?? null,
+                'created_by' => $request->user()->id,
+            ]);
+            LeadActions::audit($request->user(), 'followup_added', $locked, [
+                'followup_id' => $followup->id,
+                'outcome' => $followup->outcome,
+            ]);
+        }, 3);
+
+        return redirect()->route('leads.index')->with('success', 'Next follow-up date saved.');
+    }
+
     public function storeFollowup(FollowupRequest $request, Lead $lead)
     {
         DB::transaction(function () use ($request, $lead) {
@@ -333,7 +438,7 @@ class LeadController extends Controller
             $output = fopen('php://output', 'wb');
             fputcsv($output, ['Lead Name', 'Mobile Number', 'Project Category', 'Location', 'Requirement', 'Assigned Employee', 'Status'], ',', '"', '');
             foreach ($query->build($request->user(), $filters)->lazy(200) as $lead) {
-                fputcsv($output, array_map([LeadData::class, 'safeCsv'], [$lead->lead_name, $lead->displayMobile($request->user()), $lead->project_category, $lead->location, $lead->requirement, $lead->employee?->name ?? '', $lead->status]), ',', '"', '');
+                fputcsv($output, array_map([LeadData::class, 'safeCsv'], [(string) ($lead->lead_name ?? ''), $lead->displayMobile($request->user()), $lead->project_category, $lead->location, $lead->requirement, $lead->employee?->name ?? '', $lead->status]), ',', '"', '');
             }
             fclose($output);
         }, 'abj-leads.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);

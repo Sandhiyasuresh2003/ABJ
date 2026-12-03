@@ -19,6 +19,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'employee' => EmployeeMiddleware::class,
             'system-logs-admin' => SystemLogsAdminMiddleware::class,
         ]);
+        $middleware->redirectUsersTo(fn ($request) => match ($request->user()?->role) {
+            'employee' => route('employee.workspace'),
+            'team_leader' => route('leads.dashboard'),
+            default => route('dashboard'),
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

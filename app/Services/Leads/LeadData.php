@@ -26,7 +26,7 @@ class LeadData
     public static function rules(): array
     {
         return [
-            'lead_name' => ['required', 'string', 'max:150'],
+            'lead_name' => ['nullable', 'string', 'max:150'],
             'mobile_number' => ['required', 'string', 'max:25'],
             'location' => ['required', 'string', 'max:150'],
             'requirement' => ['required', 'string', 'max:1000'],
