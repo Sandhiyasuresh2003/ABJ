@@ -12,6 +12,7 @@ return [
             ['label' => 'Homepage Services', 'icon' => '▦', 'route' => 'admin.services.index', 'active' => 'admin.services.*'],
             ['label' => 'Latest News', 'icon' => '▤', 'route' => 'admin.latest-news.index', 'active' => 'admin.latest-news.*'],
             ['label' => 'Leads', 'icon' => '◉', 'route' => 'leads.dashboard', 'active' => 'leads.*'],
+            ['label' => 'Completed site visits', 'icon' => '✓', 'route' => 'leads.completed-site-visits', 'active' => 'leads.completed-site-visits'],
             ['label' => 'Bookings', 'icon' => '▣', 'route' => 'bookings.index', 'active' => 'bookings.*'],
             ['label' => 'Leave Request', 'icon' => '▣', 'route' => 'leaves.index', 'active' => 'leaves.*'],
             ['label' => 'New Attendance', 'icon' => '◷', 'route' => 'new-attendance.index', 'active' => 'new-attendance.*'],
@@ -27,6 +28,7 @@ return [
             ['label' => 'Bookings', 'icon' => '▣', 'route' => 'employee.bookings', 'active' => 'employee.bookings'],
             ['label' => 'Dashboard', 'icon' => '▦', 'route' => 'employee.workspace', 'active' => 'employee.workspace'],
             ['label' => 'Leads', 'icon' => '◉', 'route' => 'leads.dashboard', 'active' => 'leads.*'],
+            ['label' => 'Completed site visits', 'icon' => '✓', 'route' => 'leads.completed-site-visits', 'active' => 'leads.completed-site-visits'],
             ['label' => 'Leave Request', 'icon' => '▣', 'route' => 'employee.leaves', 'active' => 'employee.leaves'],
             ['label' => 'New Attendance', 'icon' => '◷', 'route' => 'employee.new-attendance', 'active' => 'employee.new-attendance'],
             ['label' => 'Permissions', 'icon' => '◴', 'route' => 'employee.permissions', 'active' => 'employee.permissions'],
@@ -35,6 +37,7 @@ return [
         'team_leader' => [
             ['label' => 'Bookings', 'icon' => '▣', 'route' => 'bookings.index', 'active' => 'bookings.*'],
             ['label' => 'Leads', 'icon' => '◉', 'route' => 'leads.dashboard', 'active' => 'leads.*'],
+            ['label' => 'Completed site visits', 'icon' => '✓', 'route' => 'leads.completed-site-visits', 'active' => 'leads.completed-site-visits'],
         ],
         'owner' => [
             ['label' => 'About Us', 'icon' => '▧', 'route' => 'admin.about-us.edit', 'active' => 'admin.about-us.*'],
@@ -48,6 +51,7 @@ return [
             ['label' => 'Homepage Services', 'icon' => '▦', 'route' => 'admin.services.index', 'active' => 'admin.services.*'],
             ['label' => 'Latest News', 'icon' => '▤', 'route' => 'admin.latest-news.index', 'active' => 'admin.latest-news.*'],
             ['label' => 'Leads', 'icon' => '◉', 'route' => 'leads.dashboard', 'active' => 'leads.*'],
+            ['label' => 'Completed site visits', 'icon' => '✓', 'route' => 'leads.completed-site-visits', 'active' => 'leads.completed-site-visits'],
             ['label' => 'Leave Request', 'icon' => '▣', 'route' => 'leaves.index', 'active' => 'leaves.*'],
             ['label' => 'New Attendance', 'icon' => '◷', 'route' => 'new-attendance.index', 'active' => 'new-attendance.*'],
             ['label' => 'Permissions', 'icon' => '◴', 'route' => 'permissions.index', 'active' => 'permissions.*'],

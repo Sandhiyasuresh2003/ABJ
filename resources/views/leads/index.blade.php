@@ -19,9 +19,14 @@
     <p class="border-b border-white/60 bg-white/30 px-5 py-3 text-sm font-medium text-slate-700">{{ $leads->total() }} matching leads</p>
     <div class="max-h-[60vh] overflow-auto"><table class="w-full text-left text-sm"><thead class="sticky top-0 z-10 bg-emerald-950/90 text-xs uppercase tracking-wide text-emerald-50"><tr>@foreach(['Lead name','Mobile number','Assigned employee','Site visit','Status','Actions'] as $heading)<th class="whitespace-nowrap px-4 py-3">{{ $heading }}</th>@endforeach</tr></thead><tbody class="divide-y divide-white/70">
     @forelse($leads as $lead)
-    @php($priorityLead = auth()->user()->role === 'employee' && (filled($lead->latest_tl_update_at) || in_array($lead->latest_site_visit_status, ['success', 'failed'], true)))
-    <tr class="align-top transition {{ $priorityLead ? 'bg-amber-50 ring-1 ring-inset ring-amber-200' : 'bg-white/45 hover:bg-white/75' }}">
-        <td class="px-4 py-4"><a class="font-semibold text-navy-950 hover:underline" href="{{ route('leads.show',$lead) }}">{{ $lead->lead_name ?: 'Name not provided' }}</a><a class="ml-3 text-xs font-semibold text-emerald-800 underline decoration-emerald-700/40 underline-offset-2 hover:text-emerald-950" href="{{ route('leads.followups.history',$lead) }}">Show follow-ups</a>@if($priorityLead)<p class="mt-1 text-xs font-bold text-amber-800">Updated / site visit — priority</p>@endif</td>
+    @php
+        $negativeOutcome = in_array($lead->lastFollowup?->outcome, ['Not Interested', 'Wrong Enquiry'], true);
+        $priorityLead = auth()->user()->role === 'employee'
+            && ! $negativeOutcome
+            && (filled($lead->latest_tl_update_at) || in_array($lead->latest_site_visit_status, ['success', 'failed'], true));
+    @endphp
+    <tr class="align-top transition {{ $negativeOutcome ? 'bg-rose-100 ring-1 ring-inset ring-rose-300' : ($priorityLead ? 'bg-amber-50 ring-1 ring-inset ring-amber-200' : 'bg-white/45 hover:bg-white/75') }}">
+        <td class="px-4 py-4"><a class="font-semibold text-navy-950 hover:underline" href="{{ route('leads.show',$lead) }}">{{ $lead->lead_name ?: 'Name not provided' }}</a><a class="ml-3 text-xs font-semibold text-emerald-800 underline decoration-emerald-700/40 underline-offset-2 hover:text-emerald-950" href="{{ route('leads.followups.history',$lead) }}">Show follow-ups</a>@if($negativeOutcome)<p class="mt-1 text-xs font-bold text-rose-800">{{ $lead->lastFollowup->outcome }}</p>@elseif($priorityLead)<p class="mt-1 text-xs font-bold text-amber-800">Updated / site visit — priority</p>@endif</td>
         <td class="whitespace-nowrap px-4 py-4">{{ $lead->displayMobile(auth()->user()) }}</td>
         <td class="px-4 py-4">{{ $lead->employee?->name ?? 'Unassigned' }}</td>
         <td class="px-4 py-4">@if($lead->latestSiteVisitTask)<span class="font-semibold">{{ $lead->latestSiteVisitTask->status === 'success' ? 'Success' : ucfirst($lead->latestSiteVisitTask->status) }}</span><p class="mt-1 text-xs text-slate-500">{{ $lead->latestSiteVisitTask->visit_date->format('d M Y') }}</p>@if($lead->latestSiteVisitTask->teamLeader)<p class="mt-1 text-xs text-slate-500">{{ $lead->latestSiteVisitTask->teamLeader->name }}</p>@endif @else<span class="text-slate-400">—</span>@endif</td>

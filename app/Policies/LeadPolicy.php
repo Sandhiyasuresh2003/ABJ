@@ -97,6 +97,10 @@ class LeadPolicy
 
     public function viewMobile(User $user, Lead $lead): bool
     {
-        return $this->permitted($user, 'mobile') && $this->view($user, $lead);
+        if (! $this->view($user, $lead)) {
+            return false;
+        }
+
+        return $user->role === 'employee' || $this->permitted($user, 'mobile');
     }
 }

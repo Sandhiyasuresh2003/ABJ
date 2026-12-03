@@ -72,6 +72,59 @@ class TeamLeaderLeadWorkflowTest extends TestCase
             ->assertJsonPath('lead_name', 'Imported lead');
     }
 
+    public function test_completed_site_visits_are_all_for_team_leader_and_owner_but_only_assigned_for_employee(): void
+    {
+        $owner = User::factory()->create(['role' => 'owner']);
+        $leader = User::factory()->create(['role' => 'team_leader']);
+        $employeeUser = User::factory()->create(['role' => 'employee']);
+        $otherEmployeeUser = User::factory()->create(['role' => 'employee']);
+        $employee = $this->createEmployee($employeeUser);
+        $otherEmployee = $this->createEmployee($otherEmployeeUser);
+        $lead = $this->createLead($owner, $employee, '9876543220', 'Employee completed visit');
+        $otherLead = $this->createLead($owner, $otherEmployee, '9876543221', 'Other completed visit');
+
+        LeadSiteVisitTask::query()->create([
+            'lead_id' => $lead->id,
+            'employee_id' => $employee->id,
+            'assigned_to' => $leader->id,
+            'visit_date' => '2026-12-01',
+            'status' => 'success',
+            'details' => 'First visit',
+            'requested_by' => $employeeUser->id,
+            'completed_by' => $leader->id,
+            'completed_at' => now(),
+        ]);
+        LeadSiteVisitTask::query()->create([
+            'lead_id' => $otherLead->id,
+            'employee_id' => $otherEmployee->id,
+            'assigned_to' => $leader->id,
+            'visit_date' => '2026-12-02',
+            'status' => 'failed',
+            'details' => 'Second visit',
+            'requested_by' => $otherEmployeeUser->id,
+            'completed_by' => $leader->id,
+            'completed_at' => now(),
+        ]);
+
+        $this->actingAs($leader)
+            ->get(route('leads.completed-site-visits'))
+            ->assertOk()
+            ->assertSee('Employee completed visit')
+            ->assertSee('Other completed visit');
+
+        $this->actingAs($employeeUser)
+            ->get(route('leads.completed-site-visits'))
+            ->assertOk()
+            ->assertSee('Employee completed visit')
+            ->assertDontSee('Other completed visit');
+
+        $this->actingAs($owner)
+            ->get(route('leads.completed-site-visits'))
+            ->assertOk()
+            ->assertSee('Employee completed visit')
+            ->assertSee('Other completed visit');
+    }
+
     public function test_site_visit_task_migration_preserves_existing_employee_and_team_leader_assignments(): void
     {
         $owner = User::factory()->create(['role' => 'owner']);

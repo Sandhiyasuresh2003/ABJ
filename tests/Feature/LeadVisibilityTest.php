@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Employee;
 use App\Models\Lead;
+use App\Models\LeadFollowup;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -55,6 +56,43 @@ class LeadVisibilityTest extends TestCase
 
         $this->get(route('leads.show', $assignedLead))->assertOk();
         $this->get(route('leads.show', $unassignedLead))->assertOk();
+    }
+
+    public function test_employee_can_see_full_mobile_number_for_assigned_leads(): void
+    {
+        $owner = User::factory()->create(['role' => 'owner']);
+        $employeeUser = User::factory()->create(['role' => 'employee']);
+        $employee = $this->createEmployee($employeeUser);
+        $lead = $this->createLead($owner, $employee, '9876543216', 'Assigned lead');
+
+        $this->actingAs($employeeUser)
+            ->get(route('leads.index'))
+            ->assertOk()
+            ->assertSee('9876543216');
+
+        $this->get(route('leads.show', $lead))
+            ->assertOk()
+            ->assertSee('9876543216');
+    }
+
+    public function test_negative_followup_outcomes_highlight_assigned_leads(): void
+    {
+        $owner = User::factory()->create(['role' => 'owner']);
+        $employeeUser = User::factory()->create(['role' => 'employee']);
+        $employee = $this->createEmployee($employeeUser);
+        $lead = $this->createLead($owner, $employee, '9876543217', 'Negative lead');
+        LeadFollowup::query()->create([
+            'lead_id' => $lead->id,
+            'outcome' => 'Wrong Enquiry',
+            'followup_at' => now(),
+            'created_by' => $employeeUser->id,
+        ]);
+
+        $this->actingAs($employeeUser)
+            ->get(route('leads.index'))
+            ->assertOk()
+            ->assertSee('Wrong Enquiry')
+            ->assertSee('bg-rose-100', false);
     }
 
     public function test_project_category_is_free_text_for_lead_entry_and_filtering(): void

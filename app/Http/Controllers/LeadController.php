@@ -8,6 +8,7 @@ use App\Http\Requests\Leads\SaveLeadRequest;
 use App\Models\Employee;
 use App\Models\Lead;
 use App\Models\LeadAudit;
+use App\Models\LeadSiteVisitTask;
 use App\Models\SiteVisit;
 use App\Models\User;
 use App\Services\Leads\LeadActions;
@@ -88,6 +89,46 @@ class LeadController extends Controller
             'leads' => $query->build($request->user(), $filters)->paginate(10)->withQueryString(),
             'filters' => $filters,
             'employees' => Employee::query()->when($request->user()->role === 'employee', fn ($q) => $q->where('email', $request->user()->email)->where('employment_status', 'Active'))->orderBy('name')->get(),
+        ]);
+    }
+
+    public function completedSiteVisits(Request $request)
+    {
+        Gate::authorize('viewAny', Lead::class);
+
+        $tasks = LeadSiteVisitTask::query()
+            ->with(['lead.employee', 'employee', 'teamLeader', 'completer'])
+            ->whereIn('status', ['success', 'failed'])
+            ->when($request->user()->role === 'employee', function (Builder $query) use ($request) {
+                $employeeIds = Employee::query()
+                    ->where('email', $request->user()->email)
+                    ->where('employment_status', 'Active')
+                    ->select('id');
+                $query->whereIn('employee_id', $employeeIds);
+            })
+            ->latest('completed_at')
+            ->latest('id')
+            ->paginate(20, ['*'], 'task_page');
+
+        $manualVisits = SiteVisit::query()
+            ->with(['lead.employee', 'creator'])
+            ->whereHas('lead', fn (Builder $query) => $query->visibleTo($request->user()))
+            ->whereNotExists(function ($query) {
+                $query->selectRaw('1')
+                    ->from('lead_site_visit_tasks')
+                    ->whereColumn('lead_site_visit_tasks.lead_id', 'site_visits.lead_id')
+                    ->whereColumn('lead_site_visit_tasks.visit_date', 'site_visits.visit_date')
+                    ->where('lead_site_visit_tasks.status', 'success');
+            })
+            ->latest('visit_date')
+            ->latest('id')
+            ->paginate(20, ['*'], 'manual_page');
+
+        LeadActions::audit($request->user(), 'completed_site_visits_viewed');
+
+        return view('leads.completed-site-visits', [
+            'tasks' => $tasks,
+            'manualVisits' => $manualVisits,
         ]);
     }
 

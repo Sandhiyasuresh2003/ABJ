@@ -13,7 +13,8 @@ class OfficeAttendanceRules
     public const REPORTING_TIME = '10:00';
     public const SUNDAY_REPORTING_TIME = '10:30';
     public const MONTHLY_PERMISSION_MINUTES = 120;
-    public const MAX_PERMISSION_MINUTES = 30;
+    public const MIN_PERMISSION_MINUTES = 30;
+    public const MAX_PERMISSION_MINUTES = 120;
     public const MONTHLY_CASUAL_LEAVE = 1;
     public const MONTHLY_SALARY_DAYS = 30;
     public const LATE_ARRIVALS_PER_DEDUCTION_DAY = 2;
@@ -32,9 +33,9 @@ class OfficeAttendanceRules
 
     public function validatePermissionDuration(PermissionRequest $permission): void
     {
-        if ($permission->duration_minutes < 1 || $permission->duration_minutes > self::MAX_PERMISSION_MINUTES) {
+        if ($permission->duration_minutes < self::MIN_PERMISSION_MINUTES || $permission->duration_minutes > self::MAX_PERMISSION_MINUTES) {
             throw ValidationException::withMessages([
-                'end_time' => 'A permission request must be between 1 and '.self::MAX_PERMISSION_MINUTES.' minutes.',
+                'end_time' => 'A permission request must be between '.self::MIN_PERMISSION_MINUTES.' and '.self::MAX_PERMISSION_MINUTES.' minutes.',
             ]);
         }
     }

@@ -38,6 +38,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth', LeadSecurityHeaders::class])->prefix('leads')->name('leads.')->group(function () {
     Route::get('/dashboard', [LeadController::class, 'dashboard'])->name('dashboard');
     Route::get('/tl-updates', [LeadController::class, 'tlUpdates'])->name('tl-updates');
+    Route::get('/completed-site-visits', [LeadController::class, 'completedSiteVisits'])->name('completed-site-visits');
     Route::get('/', [LeadController::class, 'index'])->name('index');
     Route::get('/create', [LeadController::class, 'create'])->name('create');
     Route::post('/', [LeadController::class, 'store'])->middleware('throttle:30,1')->name('store');

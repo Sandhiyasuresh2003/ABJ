@@ -49,7 +49,7 @@ class OfficeAttendanceReport
         foreach ($permissions->where('status', 'Approved') as $permission) {
             $key = $permission->permission_date->toDateString();
             $minutes = $permission->duration_minutes;
-            if ($minutes < 1 || $minutes > OfficeAttendanceRules::MAX_PERMISSION_MINUTES
+            if ($minutes < OfficeAttendanceRules::MIN_PERMISSION_MINUTES || $minutes > OfficeAttendanceRules::MAX_PERMISSION_MINUTES
                 || $permissionUsed + $minutes > OfficeAttendanceRules::MONTHLY_PERMISSION_MINUTES) {
                 $conflicts[] = $key.' · Approved permission exceeds the office limits.';
                 continue;
@@ -238,7 +238,7 @@ class OfficeAttendanceReport
     {
         $checkInTime = substr($checkIn, 0, 5);
         foreach ($permissions as $permission) {
-            if ($permission->duration_minutes > 0 && $permission->duration_minutes <= OfficeAttendanceRules::MAX_PERMISSION_MINUTES
+            if ($permission->duration_minutes >= OfficeAttendanceRules::MIN_PERMISSION_MINUTES && $permission->duration_minutes <= OfficeAttendanceRules::MAX_PERMISSION_MINUTES
                 && substr($permission->start_time, 0, 5) <= $reportingTime
                 && substr($permission->end_time, 0, 5) >= $checkInTime) {
                 return true;

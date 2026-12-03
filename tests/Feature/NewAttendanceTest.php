@@ -75,7 +75,7 @@ class NewAttendanceTest extends TestCase
         $employee->attendanceRecords()->create(['attendance_date' => '2026-08-02', 'status' => 'Late', 'check_in' => '10:30']);
         $employee->attendanceRecords()->create(['attendance_date' => '2026-08-09', 'status' => 'Permission', 'check_in' => '10:31']);
         $employee->permissionRequests()->create([
-            'permission_date' => '2026-08-09', 'start_time' => '10:30', 'end_time' => '10:45',
+            'permission_date' => '2026-08-09', 'start_time' => '10:30', 'end_time' => '11:00',
             'reason' => 'Appointment', 'status' => 'Approved',
         ]);
         $employee->attendanceRecords()->create(['attendance_date' => '2026-08-04', 'status' => 'Casual Leave']);
@@ -387,11 +387,11 @@ class NewAttendanceTest extends TestCase
         }
         foreach ([
             ['2026-11-23', '14:00', '14:30', 'Approved'],
-            ['2026-11-24', '15:00', '15:15', 'Approved'],
-            ['2026-11-24', '16:00', '16:15', 'Pending'],
-            ['2026-11-26', '14:00', '14:15', 'Approved'],
-            ['2026-11-27', '14:00', '14:10', 'Approved'],
-            ['2026-11-30', '14:00', '14:20', 'Approved'],
+            ['2026-11-24', '15:00', '15:30', 'Approved'],
+            ['2026-11-24', '16:00', '16:30', 'Pending'],
+            ['2026-11-26', '14:00', '14:30', 'Approved'],
+            ['2026-11-27', '14:00', '14:30', 'Rejected'],
+            ['2026-11-30', '14:00', '14:30', 'Approved'],
         ] as [$date, $start, $end, $status]) {
             $employee->permissionRequests()->create([
                 'permission_date' => $date, 'start_time' => $start, 'end_time' => $end,
@@ -400,22 +400,22 @@ class NewAttendanceTest extends TestCase
         }
 
         $salary = app(SalaryCalculator::class)->calculate($employee, $month);
-        $this->assertSame(5, $salary['permission_count']);
-        $this->assertSame(30, $salary['permission_balance']);
-        $this->assertSame(['2026-11-23' => 30, '2026-11-24' => 15], $salary['permission_minutes_by_date']);
+        $this->assertSame(4, $salary['permission_count']);
+        $this->assertSame(0, $salary['permission_balance']);
+        $this->assertSame(['2026-11-23' => 30, '2026-11-24' => 30], $salary['permission_minutes_by_date']);
         $this->assertArrayNotHasKey('permission', $salary['deductions']);
         $this->assertSame(100000, $salary['total_deductions']);
         $this->assertSame(200000, $salary['payable_salary']);
         $this->assertSame([], $salary['conflicts']);
         $summary = app(SalaryExport::class)->summary($salary);
-        $this->assertSame(5, $summary['Approved permissions']);
+        $this->assertSame(4, $summary['Approved permissions']);
         $this->assertArrayNotHasKey('Permission deduction (INR)', $summary);
 
         $this->actingAs(User::factory()->create(['role' => 'admin']));
         $this->get(route('new-attendance.index', ['employee_id' => $employee->id, 'month' => $month]))
-            ->assertOk()->assertSee('Approved permission · 15 min')->assertDontSee('Permission deduction');
+            ->assertOk()->assertSee('Approved permission · 30 min')->assertDontSee('Permission deduction');
         $this->get(route('new-attendance.print', ['employee' => $employee, 'month' => $month]))
-            ->assertOk()->assertSeeInOrder(['Payable salary', '2,000.00', 'Approved permissions', '5 · 90 min'])
+            ->assertOk()->assertSeeInOrder(['Payable salary', '2,000.00', 'Approved permissions', '4 · 120 min'])
             ->assertDontSee('Permission deduction');
 
         $employee->permissionRequests()->create([
@@ -446,10 +446,10 @@ class NewAttendanceTest extends TestCase
             $employee->attendanceRecords()->create(['attendance_date' => $date, 'status' => $status, 'check_in' => '10:15']);
         }
         foreach ([
-            '2026-11-02' => ['Approved', '10:00', '10:15'],
-            '2026-11-03' => ['Pending', '10:00', '10:15'],
-            '2026-11-04' => ['Rejected', '10:00', '10:15'],
-            '2026-11-06' => ['Approved', '14:00', '14:15'],
+            '2026-11-02' => ['Approved', '10:00', '10:30'],
+            '2026-11-03' => ['Pending', '10:00', '10:30'],
+            '2026-11-04' => ['Rejected', '10:00', '10:30'],
+            '2026-11-06' => ['Approved', '14:00', '14:30'],
         ] as $date => [$status, $start, $end]) {
             $employee->permissionRequests()->create([
                 'permission_date' => $date, 'start_time' => $start, 'end_time' => $end,
@@ -467,7 +467,7 @@ class NewAttendanceTest extends TestCase
         $this->assertSame([], $salary['conflicts']);
         $this->assertSame(3, $salary['late_arrivals']);
         $this->assertSame(100000, $salary['deductions']['late']);
-        $this->assertSame(30, $salary['permission_used']);
+        $this->assertSame(60, $salary['permission_used']);
 
         $this->actingAs(User::factory()->create(['role' => 'admin']));
         $this->get(route('new-attendance.print', ['employee' => $employee, 'month' => $month]))
@@ -476,13 +476,13 @@ class NewAttendanceTest extends TestCase
         $salary = $calculator->calculate($employee, $month);
         $this->assertSame(4, $salary['late_arrivals']);
         $this->assertSame(200000, $salary['deductions']['late']);
-        $this->assertSame(30, $salary['permission_used']);
+        $this->assertSame(60, $salary['permission_used']);
 
         $this->patch(route('permissions.status', $pending), ['status' => 'Approved'])->assertSessionHasNoErrors();
         $salary = $calculator->calculate($employee, $month);
         $this->assertSame(3, $salary['late_arrivals']);
         $this->assertSame(100000, $salary['deductions']['late']);
-        $this->assertSame(45, $salary['permission_used']);
+        $this->assertSame(90, $salary['permission_used']);
     }
 
     public function test_permission_limits_apply_to_submission_approval_and_signed_review(): void
@@ -493,8 +493,27 @@ class NewAttendanceTest extends TestCase
         $this->actingAs($admin);
         $this->from(route('permissions.create'))->post(route('permissions.store'), [
             'employee_id' => $employee->id, 'permission_date' => '2026-08-03',
-            'start_time' => '10:00', 'end_time' => '10:31', 'reason' => 'Appointment',
+            'start_time' => '10:00', 'end_time' => '10:29', 'reason' => 'Appointment',
         ])->assertSessionHasErrors('end_time');
+        $this->from(route('permissions.create'))->post(route('permissions.store'), [
+            'employee_id' => $employee->id, 'permission_date' => '2026-08-03',
+            'start_time' => '10:00', 'end_time' => '12:01', 'reason' => 'Appointment',
+        ])->assertSessionHasErrors('end_time');
+        $this->post(route('permissions.store'), [
+            'employee_id' => $employee->id, 'permission_date' => '2026-09-03',
+            'start_time' => '10:00', 'end_time' => '12:00', 'reason' => 'Appointment',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('permission_requests', [
+            'employee_id' => $employee->id,
+            'permission_date' => '2026-09-03 00:00:00',
+            'start_time' => '10:00',
+            'end_time' => '12:00',
+            'status' => 'Pending',
+        ]);
+        $twoHourPermission = $employee->permissionRequests()->whereDate('permission_date', '2026-09-03')->latest('id')->firstOrFail();
+        $this->patch(route('permissions.status', $twoHourPermission), ['status' => 'Approved'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(120, $twoHourPermission->refresh()->duration_minutes);
 
         foreach (['03', '04', '05', '31', '07'] as $day) {
             $permission = $employee->permissionRequests()->create([
@@ -516,7 +535,7 @@ class NewAttendanceTest extends TestCase
         $report = app(OfficeAttendanceReport::class)->build($employee, '2026-08');
         $this->assertSame(120, $report['permission_used']);
         $this->assertSame(0, $report['permission_balance']);
-        $this->assertSame(120, app(OfficeAttendanceReport::class)->build($employee, '2026-09')['permission_balance']);
+        $this->assertSame(0, app(OfficeAttendanceReport::class)->build($employee, '2026-09')['permission_balance']);
     }
 
     private function employee(string $name): Employee
